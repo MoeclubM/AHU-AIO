@@ -219,6 +219,18 @@ jobs:
       - run: flutter pub get
       - run: flutter config --enable-macos-desktop
       - run: flutter build macos --release --build-name ${{ needs.get-version.outputs.version }} --build-number ${{ needs.get-version.outputs.build_number }}
+      - name: Verify signed macOS sandbox entitlements
+        shell: bash
+        run: |
+          shopt -s nullglob
+          apps=(build/macos/Build/Products/Release/*.app)
+          [[ ${#apps[@]} -eq 1 ]]
+          codesign --verify --strict "${apps[0]}"
+          plist="$RUNNER_TEMP/ahu-release-entitlements.plist"
+          codesign -d --entitlements - "${apps[0]}" > "$plist"
+          for key in com.apple.security.app-sandbox com.apple.security.network.client; do
+            [[ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist")" == true ]]
+          done
       - run: |
           mkdir -p dist
           cd build/macos/Build/Products/Release
