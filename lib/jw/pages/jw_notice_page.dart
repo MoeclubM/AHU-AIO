@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../api/jw_api.dart';
@@ -98,34 +99,16 @@ class _JwNoticePageState extends State<JwNoticePage>
               });
             },
             tabs: const [
-              Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('未读'),
-                    SizedBox(width: 4),
-                    Icon(Icons.notifications_active, size: 16),
-                  ],
-                ),
-              ),
-              Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('已读'),
-                    SizedBox(width: 4),
-                    Icon(Icons.notifications_none, size: 16),
-                  ],
-                ),
-              ),
+              Tab(text: '未读', icon: Icon(Icons.notifications_active, size: 16)),
+              Tab(text: '已读', icon: Icon(Icons.notifications_none, size: 16)),
             ],
           ),
           // 内容区域
           Expanded(
-            child: RefreshIndicator(
+            child: CampusRefresh(
               onRefresh: _loadNotices,
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: CampusProgress())
                   : _error != null
                   ? _buildErrorWidget()
                   : _buildNoticesList(),
@@ -165,7 +148,7 @@ class _JwNoticePageState extends State<JwNoticePage>
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
+      child: CampusRow(
         contentPadding: const EdgeInsets.all(16),
         title: Text(
           title,

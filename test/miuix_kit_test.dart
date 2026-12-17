@@ -392,9 +392,9 @@ void main() {
     /// 否则在 fake_async 时钟下永远不会完成（表现为测试挂起）。
     Future<Color> sample(WidgetTester tester, Offset point) async {
       final Color? result = await tester.runAsync(() async {
-        final RenderRepaintBoundary boundary =
-            tester.renderObject(find.byKey(const ValueKey('probe')))
-                as RenderRepaintBoundary;
+        final RenderRepaintBoundary boundary = tester.renderObject(
+          find.byKey(const ValueKey('probe')),
+        ) as RenderRepaintBoundary;
         final ui.Image image = await boundary.toImage();
         final ByteData data = (await image.toByteData(
           format: ui.ImageByteFormat.rawRgba,

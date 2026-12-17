@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'home_service.dart';
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
@@ -123,7 +124,7 @@ class _HomePageState extends State<HomePage>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      CircularProgressIndicator(),
+                      CampusProgress(),
                       SizedBox(height: 16),
                       Text('正在加载数据...'),
                     ],
@@ -207,12 +208,11 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _selectDate(BuildContext context, HomePageLogic logic) async {
-    final DateTime? picked = await showDatePicker(
+    final DateTime? picked = await showCampusDatePicker(
       context: context,
       initialDate: _selectedDate ?? DateTime.now(),
       firstDate: DateTime.now().subtract(const Duration(days: 365)),
       lastDate: DateTime.now().add(const Duration(days: 365)),
-      locale: const Locale('zh', 'CN'),
     );
 
     if (picked != null && picked != _selectedDate) {
@@ -246,7 +246,7 @@ class _HomePageState extends State<HomePage>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(
+            CampusProgress(
               valueColor: AlwaysStoppedAnimation<Color>(
                 isDark ? Colors.blue.shade300 : Colors.blue,
               ),
@@ -433,10 +433,9 @@ class _HomePageState extends State<HomePage>
                           : null,
                       borderRadius: 12,
                       child: Theme(
-                        data: Theme.of(
-                          context,
-                        ).copyWith(dividerColor: Colors.transparent),
-                        child: ExpansionTile(
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
+                        child: CampusExpansion(
                           // 只展开包含正在进行或即将进行课程的时间段
                           initiallyExpanded: hasOngoingOrUpcoming,
                           title: Row(
@@ -482,7 +481,7 @@ class _HomePageState extends State<HomePage>
                                       ),
                                     )
                                   : null,
-                              child: ListTile(
+                              child: CampusRow(
                                 title: Row(
                                   children: [
                                     Expanded(
@@ -623,7 +622,7 @@ class _HomePageState extends State<HomePage>
 
         return AdaptiveCard(
           margin: const EdgeInsets.symmetric(vertical: 4.0),
-          child: ListTile(
+          child: CampusRow(
             contentPadding: const EdgeInsets.all(16.0),
             title: Text(exam['courseNameZh'] ?? '未知考试'),
             subtitle: Padding(

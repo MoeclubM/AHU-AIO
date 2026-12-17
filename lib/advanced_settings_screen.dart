@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'auth/auth_manager.dart';
 import 'finance/api/synjones_client.dart';
 import 'globals.dart' as globals;
@@ -83,7 +84,9 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
       }
     }
 
-    final pUnified = prefs.getString('password') ?? '';
+    final pUnified = prefs.getBool('savePassword') == false
+        ? ''
+        : prefs.getString('password') ?? '';
     final pJwapp = prefs.getString('jwapp_password') ?? pUnified;
     final pJw = prefs.getString('jw_password') ?? pUnified;
     final pFinance = prefs.getString('finance_password') ?? pUnified;
@@ -118,9 +121,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
   Future<void> _verifyPlatform(String platform) async {
     final username = _usernameController.text.trim();
     if (username.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('请先输入认证学号/账号')));
+      campusNotice(context, '请先输入认证学号/账号');
       return;
     }
 
@@ -200,40 +201,22 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
   }
 
   Future<void> _onSwitchAuthBehavior(AuthBehavior behavior) async {
+    final requested = _usernameController.text.trim();
+    if (requested.isNotEmpty &&
+        !await AuthManager.belongsToActiveAccount(requested)) {
+      if (mounted) campusNotice(context, AuthManager.differentAccount);
+      return;
+    }
     await _authManager.setBehavior(behavior);
     if (!mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('已切换登录方式，正在执行全平台登录...'),
-        duration: Duration(seconds: 4),
-      ),
+    campusNotice(
+      context,
+      '已切换登录方式，正在执行全平台登录...',
+      duration: const Duration(seconds: 4),
     );
 
-    // 如果处于独立密码认证且输入框填写了密码，先同步保存到本地
-    if (behavior == AuthBehavior.independent) {
-      if (_jwappPasswordController.text.isNotEmpty) {
-        await _authManager.savePlatformPassword(
-          'jwapp',
-          _jwappPasswordController.text,
-        );
-      }
-      if (_jwPasswordController.text.isNotEmpty) {
-        await _authManager.savePlatformPassword(
-          'jw',
-          _jwPasswordController.text,
-        );
-      }
-      if (_financePasswordController.text.isNotEmpty) {
-        await _authManager.savePlatformPassword(
-          'finance',
-          _financePasswordController.text,
-        );
-      }
-    }
-
+    // 切换模式只读取已验证的保存项，不将输入框里尚未验证的文字写回密码。
     final username = _usernameController.text.trim();
     final result = await _authManager.loginAllPlatforms(
       usernameOverride: username.isNotEmpty ? username : null,
@@ -258,16 +241,10 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
           : (result.finance.message ?? '登录失败');
     });
 
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          result.allSuccess
-              ? '全平台登录成功！'
-              : '全平台登录结果: ${result.toSummaryString()}',
-        ),
-        duration: const Duration(seconds: 4),
-      ),
+    campusNotice(
+      context,
+      result.allSuccess ? '全平台登录成功！' : '全平台登录结果: ${result.toSummaryString()}',
+      duration: const Duration(seconds: 4),
     );
   }
 
@@ -343,7 +320,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  TextField(
+                  CampusInput(
                     controller: _usernameController,
                     decoration: InputDecoration(
                       hintText: '请输入统一身份认证学号',
@@ -359,7 +336,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Divider(height: 1),
+                  const CampusDivider(height: 1),
                   const SizedBox(height: 16),
 
                   // 1. 微教务平台密码
@@ -378,7 +355,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                     onVerify: () => _verifyPlatform('jwapp'),
                   ),
                   const SizedBox(height: 16),
-                  const Divider(height: 1),
+                  const CampusDivider(height: 1),
                   const SizedBox(height: 16),
 
                   // 2. 安大教务系统密码
@@ -397,7 +374,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                     onVerify: () => _verifyPlatform('jw'),
                   ),
                   const SizedBox(height: 16),
-                  const Divider(height: 1),
+                  const CampusDivider(height: 1),
                   const SizedBox(height: 16),
 
                   // 3. 一卡通系统密码
@@ -484,7 +461,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
         Row(
           children: [
             Expanded(
-              child: TextField(
+              child: CampusInput(
                 controller: controller,
                 obscureText: obscure,
                 decoration: InputDecoration(
@@ -519,7 +496,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
+                      child: CampusProgress(
                         strokeWidth: 2,
                         color: Colors.white,
                       ),
@@ -579,77 +556,60 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
   void _showAuthBehaviorSheet(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    showModalBottomSheet(
+    showCampusSheet(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final bottomPadding = MediaQuery.of(ctx).viewPadding.bottom;
         final currentBehavior = _authManager.behavior;
 
-        return Material(
-          color: Theme.of(ctx).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottomPadding),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: scheme.outline.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '密码认证行为',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '密码认证行为',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: scheme.onSurface,
-                    ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '选择各业务平台账号密码的认证管理方式',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '选择各业务平台账号密码的认证管理方式',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _buildOption(
-                    ctx: ctx,
-                    title: '统一密码认证',
-                    subtitle: '使用一套账号密码同时登录微教务、安大教务与一卡通（默认）',
-                    icon: Icons.link_rounded,
-                    isSelected: currentBehavior == AuthBehavior.unified,
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _onSwitchAuthBehavior(AuthBehavior.unified);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  _buildOption(
-                    ctx: ctx,
-                    title: '独立密码认证',
-                    subtitle: '各业务平台使用各自独立的账号密码分别认证与维护',
-                    icon: Icons.link_off_rounded,
-                    isSelected: currentBehavior == AuthBehavior.independent,
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _onSwitchAuthBehavior(AuthBehavior.independent);
-                    },
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 14),
+                _buildOption(
+                  ctx: ctx,
+                  title: '统一密码认证',
+                  subtitle: '使用一套账号密码同时登录微教务、安大教务与一卡通（默认）',
+                  icon: Icons.link_rounded,
+                  isSelected: currentBehavior == AuthBehavior.unified,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _onSwitchAuthBehavior(AuthBehavior.unified);
+                  },
+                ),
+                const SizedBox(height: 8),
+                _buildOption(
+                  ctx: ctx,
+                  title: '独立密码认证',
+                  subtitle: '各业务平台使用各自独立的账号密码分别认证与维护',
+                  icon: Icons.link_off_rounded,
+                  isSelected: currentBehavior == AuthBehavior.independent,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _onSwitchAuthBehavior(AuthBehavior.independent);
+                  },
+                ),
+              ],
             ),
           ),
         );
@@ -667,7 +627,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
   }) {
     final scheme = Theme.of(ctx).colorScheme;
 
-    return InkWell(
+    return CampusTap(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -686,7 +646,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
         ),
         child: Row(
           children: [
-            CircleAvatar(
+            CampusAvatar(
               radius: 20,
               backgroundColor: isSelected
                   ? scheme.primary.withOpacity(0.18)

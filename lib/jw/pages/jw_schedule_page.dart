@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/jw_models.dart';
 import '../services/jw_schedule_service.dart';
 import '../../widgets/schedule_week_selector.dart';
@@ -134,7 +135,7 @@ class JwSchedulePageState extends State<JwSchedulePage>
       body: SafeArea(
         top: !widget.embed,
         bottom: false,
-        child: RefreshIndicator(
+        child: CampusRefresh(
           onRefresh: _service.refreshData,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -149,7 +150,7 @@ class JwSchedulePageState extends State<JwSchedulePage>
                       : null,
                   onSelected: _animateToWeek,
                 ),
-                if (_service.isLoading) const LinearProgressIndicator(),
+                if (_service.isLoading) const CampusLinearProgress(),
                 if (_service.isOfflineCache)
                   _buildCacheBanner(
                     theme: theme,
@@ -193,14 +194,14 @@ class JwSchedulePageState extends State<JwSchedulePage>
             style: TextStyle(color: theme.colorScheme.error, fontSize: 13),
           ),
           const SizedBox(height: 8),
-          TextButton.icon(
+          AdaptiveTextButton(
             onPressed: () {
               if (_service.selectedSemester != null) {
                 _service.fetchScheduleData(_service.selectedSemester!.id);
               }
             },
             icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('重试'),
+            child: const Text('重试'),
           ),
         ],
       ),
@@ -612,7 +613,7 @@ class JwSchedulePageState extends State<JwSchedulePage>
 
     return Material(
       color: Colors.transparent,
-      child: InkWell(
+      child: CampusTap(
         onTap: () => _showDetailModal(entry),
         borderRadius: BorderRadius.circular(8),
         child: Container(
@@ -743,70 +744,60 @@ class JwSchedulePageState extends State<JwSchedulePage>
   /// 遵循 AGENTS.md 约束，使用 sheetAnimationStyle 控制 150ms 进场与 120ms 退场
   void _showDetailModal(JwScheduleEntry entry) {
     final theme = Theme.of(context);
-    showModalBottomSheet(
+    showCampusSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 150),
-        reverseDuration: Duration(milliseconds: 120),
-      ),
       builder: (ctx) {
-        return Material(
-          color: theme.colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    entry.courseName,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  entry.courseName,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      Chip(
-                        label: Text(
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    CampusChip(
+                      label:
                           '${_weekdays[entry.weekday]} 第${entry.startUnit}-${entry.endUnit}节 (${entry.startTime}~${entry.endTime})',
-                        ),
-                      ),
-                      if (entry.roomName.isNotEmpty)
-                        Chip(label: Text(entry.roomName)),
-                      if (entry.teacherName.isNotEmpty)
-                        Chip(label: Text(entry.teacherName)),
-                    ],
-                  ),
-                  const Divider(height: 24),
-                  ...entry.activities.map(
-                    (act) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        '• ${act.courseCode} ${act.room} (第${act.weekIndexes.join(",")}周)',
-                      ),
+                    ),
+                    if (entry.roomName.isNotEmpty)
+                      CampusChip(label: entry.roomName),
+                    if (entry.teacherName.isNotEmpty)
+                      CampusChip(label: entry.teacherName),
+                  ],
+                ),
+                const CampusDivider(height: 24),
+                ...entry.activities.map(
+                  (act) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '• ${act.courseCode} ${act.room} (第${act.weekIndexes.join(",")}周)',
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );

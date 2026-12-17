@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
@@ -39,7 +40,7 @@ class _NoticePageState extends State<NoticePage>
     });
 
     // 获取通知公告数据
-    final data = await ApiManager.getNotices(globals.idToken!);
+    final data = await ApiManager.getNotices(globals.idToken ?? '');
 
     setState(() {
       // 根据真实API返回格式解析数据
@@ -108,34 +109,16 @@ class _NoticePageState extends State<NoticePage>
               });
             },
             tabs: const [
-              Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('未读'),
-                    SizedBox(width: 4),
-                    Icon(Icons.notifications_active, size: 16),
-                  ],
-                ),
-              ),
-              Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('已读'),
-                    SizedBox(width: 4),
-                    Icon(Icons.notifications_none, size: 16),
-                  ],
-                ),
-              ),
+              Tab(text: '未读', icon: Icon(Icons.notifications_active, size: 16)),
+              Tab(text: '已读', icon: Icon(Icons.notifications_none, size: 16)),
             ],
           ),
           // 内容区域
           Expanded(
-            child: RefreshIndicator(
+            child: CampusRefresh(
               onRefresh: _loadNotices,
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: CampusProgress())
                   : _error != null
                   ? _buildErrorWidget()
                   : _buildNoticesList(),
@@ -171,7 +154,7 @@ class _NoticePageState extends State<NoticePage>
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
+      child: CampusRow(
         contentPadding: const EdgeInsets.all(16),
         title: Text(
           title,

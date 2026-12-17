@@ -2,7 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../auth/auth_manager.dart';
+
+import '../../auth/session_recovery.dart';
+import 'jw_recovery.dart';
+import '../../globals.dart' as globals;
 import '../../auth/cas_auth_cache.dart';
 import '../../auth/cas_native_client.dart';
 import '../../jwapp/schedule/semester_config.dart';
@@ -19,7 +22,8 @@ class JwApi {
   late final PersistCookieJar _cookieJar;
   String? studentId;
   bool _initialized = false;
-  bool _isReLoggingIn = false;
+  Future<void>? _starting;
+  final _recovery = SessionRecovery.academic;
 
   JwApi._internal() {
     _dio = Dio(
@@ -32,107 +36,52 @@ class JwApi {
           'Content-Type': 'application/json;charset=UTF-8',
           'Referer': 'https://jw.ahu.edu.cn/student/login',
           'Origin': 'https://jw.ahu.edu.cn',
-          'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
         },
       ),
     );
   }
 
-  Future<void> init() async {
+  Future<void> init() =>
+      _starting ??= _initialize().whenComplete(() => _starting = null);
+
+  Future<void> _initialize() async {
     if (_initialized) return;
     _cookieJar = await CasAuthCache.cookieJar();
     _dio.interceptors.add(CookieManager(_cookieJar));
 
     _dio.interceptors.add(
-      InterceptorsWrapper(
-        onResponse: (response, handler) async {
-          // 如果返回了包含 html 的文本，代表会话已失效重定向到了登录页
-          if (response.data is String &&
-              (response.data.toString().contains('<!DOCTYPE html>') ||
-                  response.data.toString().contains('<html>') ||
-                  response.data.toString().contains('login') ||
-                  response.data.toString().contains('教务学生学生综合业务'))) {
-            final success = await _attemptSilentReLogin();
-            if (success) {
-              final opts = response.requestOptions;
-              try {
-                final retryResp = await _dio.request(
-                  opts.path,
-                  data: opts.data,
-                  queryParameters: opts.queryParameters,
-                  options: Options(method: opts.method, headers: opts.headers),
-                );
-                return handler.resolve(retryResp);
-              } catch (e) {
-                return handler.reject(
-                  DioException(requestOptions: opts, error: e),
-                );
-              }
-            }
-          }
-          return handler.next(response);
-        },
-        onError: (err, handler) async {
-          final isUnauthorized =
-              err.response?.statusCode == 401 ||
-              err.response?.statusCode == 302;
-          final isHtmlError =
-              err.response?.data is String &&
-              (err.response!.data.toString().contains('<!DOCTYPE html>') ||
-                  err.response!.data.toString().contains('login'));
-
-          if (isUnauthorized || isHtmlError) {
-            final success = await _attemptSilentReLogin();
-            if (success) {
-              final opts = err.requestOptions;
-              try {
-                final retryResp = await _dio.request(
-                  opts.path,
-                  data: opts.data,
-                  queryParameters: opts.queryParameters,
-                  options: Options(method: opts.method, headers: opts.headers),
-                );
-                return handler.resolve(retryResp);
-              } catch (e) {
-                return handler.reject(
-                  DioException(requestOptions: opts, error: e),
-                );
-              }
-            }
-          }
-          return handler.next(err);
-        },
-      ),
+      JwRecovery(_dio, _recovery, restoreLogin).interceptor(),
     );
 
     _initialized = true;
   }
 
-  Future<bool> _attemptSilentReLogin() async {
-    if (_isReLoggingIn) return false;
-    _isReLoggingIn = true;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final u = prefs.getString('username');
-      final p = await AuthManager().getJwPassword();
-      if (u != null && p != null && u.isNotEmpty && p.isNotEmpty) {
+  Future<bool> restoreLogin({int? requestedVersion}) async {
+    await init();
+    return _recovery.run(
+      requestedVersion: requestedVersion ?? _recovery.version,
+      login: (saved, active) async {
         final cas = CasNativeClient(cookieJar: _cookieJar);
         await cas.login(
           loginUri: CasNativeClient.loginUriForService(ssoLoginUrl),
-          username: u,
-          password: p,
-          trustDevice: true,
+          username: saved.username,
+          password: saved.password,
+          trustDevice: false,
+          allowDeviceBinding: false,
         );
-        studentId = await _fetchStudentId();
-        return studentId != null;
-      }
-      return false;
-    } catch (_) {
-      return false;
-    } finally {
-      _isReLoggingIn = false;
-    }
+        if (!active()) return false;
+        final id = await _fetchStudentId();
+        if (id == null || !active()) return false;
+        studentId = id;
+        globals.jwStudentNo = id;
+        globals.jwLoggedIn = true;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('jwStudentNo', id);
+        await CasAuthCache.markLoggedIn('jw');
+        return true;
+      },
+    );
   }
 
   PersistCookieJar get cookieJar {
@@ -153,20 +102,20 @@ class JwApi {
     required String username,
     required String password,
     required bool trustDevice,
-  }) async {
+  }) => SessionRecovery.queueCas(() async {
     await init();
     final cas = CasNativeClient(cookieJar: _cookieJar);
-    final result = await cas.login(
+    await cas.login(
       loginUri: CasNativeClient.loginUriForService(ssoLoginUrl),
       username: username,
       password: password,
       trustDevice: trustDevice,
     );
     if (!await hasValidSession()) {
-      throw StateError('CAS 登录完成但教务会话未建立：${result.finalUri}');
+      throw StateError('CAS 登录完成但教务会话未建立');
     }
-    await fetchStudentIdDirect();
-  }
+    studentId = await _fetchStudentId();
+  });
 
   Future<bool> loginWithCachedCas() async {
     await init();
@@ -176,9 +125,9 @@ class JwApi {
     );
     if (result == null) return false;
     if (!await hasValidSession()) {
-      throw StateError('CAS 会话复用完成但教务会话未建立：${result.finalUri}');
+      throw StateError('CAS 会话复用完成但教务会话未建立');
     }
-    await fetchStudentIdDirect();
+    studentId = await _fetchStudentId();
     return true;
   }
 
@@ -194,9 +143,14 @@ class JwApi {
       if (!hasSession) return false;
       final resp = await _dio.get(
         '/student/home/get-current-teach-week',
-        options: Options(validateStatus: (s) => s != null && s < 500),
+        options: Options(
+          extra: {'skipRecovery': true},
+          validateStatus: (s) => s != null && s < 500,
+        ),
       );
-      if (resp.statusCode == 200 && resp.data is Map) {
+      if (resp.statusCode == 200 &&
+          resp.data is Map &&
+          !isSessionExpired(status: resp.statusCode, body: resp.data)) {
         // 会话有效，顺便恢复 studentId
         studentId ??= await _fetchStudentId();
         return true;
@@ -208,11 +162,12 @@ class JwApi {
   }
 
   /// 从 grade/sheet 重定向提取 studentId
-  Future<String?> _fetchStudentId() async {
+  Future<String?> _fetchStudentId({bool recover = false}) async {
     try {
       final resp = await _dio.get(
         '/student/for-std/grade/sheet',
         options: Options(
+          extra: {'skipRecovery': !recover},
           followRedirects: false,
           validateStatus: (s) => s != null && s < 500,
         ),
@@ -231,7 +186,8 @@ class JwApi {
   }
 
   Future<void> fetchStudentIdDirect() async {
-    studentId = await _fetchStudentId();
+    await init();
+    studentId = await _fetchStudentId(recover: true);
   }
 
   // ============ 首页 API ============

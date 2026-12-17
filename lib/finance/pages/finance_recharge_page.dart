@@ -88,9 +88,9 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
-      final frontConfig =
-          jsonDecode(results[1]['data']['getFrontConfig'].toString())
-              as Map<String, dynamic>;
+      final frontConfig = jsonDecode(
+        results[1]['data']['getFrontConfig'].toString(),
+      ) as Map<String, dynamic>;
       final cardRechargeFeeitemId = int.parse(
         frontConfig['recharge'].toString(),
       );
@@ -184,13 +184,13 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
               ],
             ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildError()
           : ValueListenableBuilder<bool>(
               valueListenable: financeRechargeIsListViewNotifier,
               builder: (context, isListView, _) {
-                return RefreshIndicator(
+                return CampusRefresh(
                   onRefresh: _loadEntries,
                   child: isListView
                       ? ListView.builder(
@@ -252,8 +252,8 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
                     MaterialPageRoute(builder: (_) => const JlbLockerPage()),
                   );
                 },
-                child: const ListTile(
-                  leading: CircleAvatar(child: Icon(Icons.all_inbox_rounded)),
+                child: const CampusRow(
+                  leading: CampusAvatar(child: Icon(Icons.all_inbox_rounded)),
                   title: Text('近邻宝快递柜'),
                   subtitle: Text('格口查询与一键开箱'),
                   trailing: Icon(Icons.chevron_right),
@@ -315,7 +315,7 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircleAvatar(
+            CampusAvatar(
               radius: 26,
               backgroundColor: isJinlb
                   ? Colors.blue.withValues(alpha: 0.12)
@@ -389,7 +389,7 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            CircleAvatar(
+            CampusAvatar(
               radius: 22,
               backgroundColor: isJinlb
                   ? Colors.blue.withValues(alpha: 0.12)

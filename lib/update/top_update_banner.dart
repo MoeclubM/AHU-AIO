@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../adaptive_ui.dart';
 import 'github_update_service.dart';
 

@@ -1,3 +1,5 @@
+import 'package:ahu_aio/theme_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -13,6 +15,8 @@ void main() {
   testWidgets(
     'SchedulePage displays a semester dropdown and horizontal week chips',
     (tester) async {
+      SharedPreferences.setMockInitialValues({'uiMode': 'material3'});
+      await ThemeManager().loadThemeMode();
       // Put ScheduleLogic
       if (!Get.isRegistered<ScheduleLogic>()) {
         Get.put(ScheduleLogic());

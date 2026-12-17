@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../auth/cas_auth_cache.dart';
+import '../../auth/session_recovery.dart';
 import '../../auth/cas_native_client.dart';
 
 // ============================================================
@@ -30,12 +31,25 @@ class SynjonesClient {
       '(KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
 
   late final Dio _ycardDio;
+  final SessionRecovery _recovery;
+  final Future<String?> Function(SavedLogin)? _testLogin;
+
+  /// Local test transport: never contacts CAS or a real campus account.
+  SynjonesClient.forTesting({
+    required Dio dio,
+    required Future<String?> Function(SavedLogin) login,
+    required this._recovery,
+  }) : _testLogin = login {
+    _ycardDio = dio;
+  }
   String? accessToken;
   Map<String, dynamic>? userInfo;
   bool _initialized = false;
   bool get loggedIn => accessToken != null && accessToken!.isNotEmpty;
 
-  SynjonesClient._internal() {
+  SynjonesClient._internal()
+    : _recovery = SessionRecovery.card,
+      _testLogin = null {
     _ycardDio = Dio(
       BaseOptions(
         baseUrl: _ycardBase,
@@ -56,8 +70,11 @@ class SynjonesClient {
   Future<void> init() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
+    if (_initialized) return;
     final saved = prefs.getString('synjones_access_token');
-    if (saved != null && saved.isNotEmpty) {
+    if (saved != null &&
+        saved.isNotEmpty &&
+        prefs.getBool('signed_out_finance') != true) {
       accessToken = saved;
       _setAuthHeader(saved);
     }
@@ -80,6 +97,19 @@ class SynjonesClient {
     required String username,
     required String password,
     required bool trustDevice,
+  }) => SessionRecovery.queueCas(
+    () => _casLoginNative(
+      username: username,
+      password: password,
+      trustDevice: trustDevice,
+    ),
+  );
+
+  Future<LoginResult> _casLoginNative({
+    required String username,
+    required String password,
+    required bool trustDevice,
+    bool Function()? isCurrent,
   }) async {
     await init();
     final cas = CasNativeClient(cookieJar: await CasAuthCache.cookieJar());
@@ -88,38 +118,42 @@ class SynjonesClient {
       username: username,
       password: password,
       trustDevice: trustDevice,
+      allowDeviceBinding: isCurrent == null,
     );
-    return await _exchangeTokenFromCasResult(result);
+    return await _exchangeTokenFromCasResult(result, isCurrent: isCurrent);
   }
 
-  Future<LoginResult?> casLoginWithCachedSession() async {
+  Future<LoginResult?> casLoginWithCachedSession({
+    bool Function()? isCurrent,
+  }) async {
     await init();
     final cas = CasNativeClient(cookieJar: await CasAuthCache.cookieJar());
     final result = await cas.loginWithCachedSession(
       loginUri: Uri.parse(casNativeLoginUrl),
     );
     if (result == null) return null;
-    return await _exchangeTokenFromCasResult(result);
+    return await _exchangeTokenFromCasResult(result, isCurrent: isCurrent);
   }
 
   Future<LoginResult> _exchangeTokenFromCasResult(
-    CasNativeLoginResult result,
-  ) async {
+    CasNativeLoginResult result, {
+    bool Function()? isCurrent,
+  }) async {
     String? ticket;
     for (final uri in result.observedUris) {
       ticket = extractWebLoginTicket(uri.toString());
       if (ticket != null) break;
     }
     if (ticket == null) {
-      return LoginResult(
-        success: false,
-        message: 'CAS 登录完成但未获得一卡通票据：${result.finalUri}',
-      );
+      return LoginResult(success: false, message: 'CAS 登录完成但未获得一卡通票据');
     }
-    return await _exchangeToken(ticket);
+    return await _exchangeToken(ticket, isCurrent: isCurrent);
   }
 
-  Future<LoginResult> _exchangeToken(String ticket) async {
+  Future<LoginResult> _exchangeToken(
+    String ticket, {
+    bool Function()? isCurrent,
+  }) async {
     try {
       final resp = await _ycardDio.post(
         '/berserker-auth/oauth/token?synAccessSource=h5',
@@ -131,27 +165,82 @@ class SynjonesClient {
         options: Options(
           contentType: 'application/x-www-form-urlencoded',
           headers: {'Authorization': _oauthBasic},
+          followRedirects: false,
         ),
       );
       if (resp.statusCode == 200 && resp.data is Map) {
         final data = resp.data as Map;
         final token = data['access_token']?.toString();
         if (token != null && token.isNotEmpty) {
-          accessToken = token;
-          _setAuthHeader(token);
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('synjones_access_token', token);
-          await fetchUserInfo();
+          if (!await _acceptToken(token, isCurrent)) {
+            return const LoginResult(success: false, message: '登录已取消');
+          }
+          // 兑换期间不能再调会触发续登的 fetchUserInfo，避免等待自身。
           return LoginResult(success: true);
         }
       }
-      return LoginResult(success: false, message: 'Token 兑换失败: ${resp.data}');
+      return LoginResult(success: false, message: '一卡通认证失败');
     } on DioException catch (e) {
       return LoginResult(
         success: false,
         message: 'Token 请求失败: ${e.response?.statusCode}',
       );
     }
+  }
+
+  Future<bool> _acceptToken(String token, bool Function()? isCurrent) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (isCurrent?.call() == false) return false;
+    userInfo = null;
+    accessToken = token;
+    _setAuthHeader(token);
+    await prefs.setString('synjones_access_token', token);
+    return isCurrent?.call() != false;
+  }
+
+  Future<void> _clearRejectedToken(String? token) async {
+    if (accessToken != token) return;
+    accessToken = null;
+    userInfo = null;
+    _ycardDio.options.headers.remove('synjones-auth');
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString('synjones_access_token') == token) {
+      await prefs.remove('synjones_access_token');
+    }
+  }
+
+  Future<bool> restoreLogin({int? requestedVersion}) async {
+    await init();
+    return _recovery.run(
+      requestedVersion: requestedVersion ?? _recovery.version,
+      tryCached: (active) async {
+        if (_testLogin != null ||
+            !await CasAuthCache.isLoggedIn() ||
+            !active()) {
+          return false;
+        }
+        final result = await casLoginWithCachedSession(isCurrent: active);
+        return result?.success ?? false;
+      },
+      login: (saved, active) async {
+        final testingLogin = _testLogin;
+        if (testingLogin != null) {
+          final token = await testingLogin(saved);
+          return token != null &&
+              token.isNotEmpty &&
+              await _acceptToken(token, active);
+        }
+        final result = await _casLoginNative(
+          username: saved.username,
+          password: saved.password,
+          trustDevice: false,
+          isCurrent: active,
+        );
+        if (!active() || !result.success) return false;
+        await CasAuthCache.markLoggedIn('ycard');
+        return true;
+      },
+    );
   }
 
   void _setAuthHeader(String token) {
@@ -203,15 +292,19 @@ class SynjonesClient {
     return await _ycardGet(
       '/berserker-app/ykt/tsm/batchGetBarCodeGet',
       params: params,
+      replay: false,
     );
   }
 
   /// 删除已下发的付款码/身份码
   Future<Map<String, dynamic>> deleteBarcode(String barcode) async {
-    final resp = await _ycardDio.post(
-      '/berserker-app/ykt/tsm/barcodeDel',
-      queryParameters: {'synAccessSource': 'h5'},
-      data: {'barcode': barcode},
+    final resp = await _request(
+      () => _ycardDio.post(
+        '/berserker-app/ykt/tsm/barcodeDel',
+        queryParameters: {'synAccessSource': 'h5'},
+        data: {'barcode': barcode},
+        options: Options(followRedirects: false),
+      ),
     );
     return Map<String, dynamic>.from(resp.data);
   }
@@ -225,6 +318,7 @@ class SynjonesClient {
     return await _ycardGet(
       '/berserker-app/ykt/tsm/offlienPar',
       params: {'payacc': payacc, 'paytype': paytype, 'voucher': voucher},
+      replay: false,
     );
   }
 
@@ -275,14 +369,17 @@ class SynjonesClient {
   Future<Map<String, dynamic>> getFeeItemThirdData(
     Map<String, dynamic> data,
   ) async {
-    final resp = await _ycardDio.post(
-      '/charge/feeitem/getThirdData',
-      queryParameters: {'synAccessSource': 'pc'},
-      data: {'synAccessSource': 'pc', ...data},
-      options: _chargeFormOptions('pc'),
+    final resp = await _request(
+      () => _ycardDio.post(
+        '/charge/feeitem/getThirdData',
+        queryParameters: {'synAccessSource': 'pc'},
+        data: {'synAccessSource': 'pc', ...data},
+        options: _chargeFormOptions('pc'),
+      ),
+      replay: true,
     );
     if (resp.statusCode == 302) {
-      throw StateError('一卡通缴费接口重定向到登录：${resp.headers.value('location')}');
+      throw StateError('一卡通缴费接口发生重定向');
     }
     return Map<String, dynamic>.from(resp.data);
   }
@@ -298,14 +395,16 @@ class SynjonesClient {
     if (sceneinfo != null && sceneinfo.isNotEmpty) {
       data['sceneinfo'] = sceneinfo;
     }
-    final resp = await _ycardDio.post(
-      '/charge/sceneBind/add',
-      queryParameters: {'synAccessSource': 'pc'},
-      data: data,
-      options: _chargeOptions('pc'),
+    final resp = await _request(
+      () => _ycardDio.post(
+        '/charge/sceneBind/add',
+        queryParameters: {'synAccessSource': 'pc'},
+        data: data,
+        options: _chargeOptions('pc'),
+      ),
     );
     if (resp.statusCode == 302) {
-      throw StateError('一卡通缴费绑定接口重定向到登录：${resp.headers.value('location')}');
+      throw StateError('一卡通缴费绑定接口发生重定向');
     }
     return Map<String, dynamic>.from(resp.data);
   }
@@ -320,10 +419,12 @@ class SynjonesClient {
       'synAccessSource': 'pc',
       ...data,
     });
-    final resp = await _ycardDio.post(
-      '/charge/order/thirdOrder',
-      data: signed,
-      options: _chargeFormOptions('pc'),
+    final resp = await _request(
+      () => _ycardDio.post(
+        '/charge/order/thirdOrder',
+        data: signed,
+        options: _chargeFormOptions('pc'),
+      ),
     );
     return _chargeOrderResponse(resp, '一卡通缴费下单');
   }
@@ -334,6 +435,9 @@ class SynjonesClient {
     required String tranamt,
     required String yktcard,
   }) async {
+    // 请求体包含当前令牌，签名前完成缺失会话的恢复。
+    await init();
+    if (!loggedIn && !await restoreLogin()) throw const SessionExpired('一卡通');
     final signed = _signChargeData({
       'feeitemid': feeitemId,
       'appid': _chargeAppId,
@@ -344,10 +448,12 @@ class SynjonesClient {
       'synAccessSource': 'app',
       'abstracts': jsonEncode({'type': 'recharge'}),
     });
-    final resp = await _ycardDio.post(
-      '/charge/order/thirdOrder',
-      data: signed,
-      options: _chargeFormOptions('app'),
+    final resp = await _request(
+      () => _ycardDio.post(
+        '/charge/order/thirdOrder',
+        data: signed,
+        options: _chargeFormOptions('app'),
+      ),
     );
     return _chargeOrderResponse(resp, '一卡通充值');
   }
@@ -385,10 +491,12 @@ class SynjonesClient {
     }
     if (includeRedirect) payData.putIfAbsent('userAgent', () => 'app');
     final signed = _signChargeData(payData);
-    final resp = await _ycardDio.post(
-      '/blade-pay/pay',
-      data: signed,
-      options: _chargeFormOptions('h5'),
+    final resp = await _request(
+      () => _ycardDio.post(
+        '/blade-pay/pay',
+        data: signed,
+        options: _chargeFormOptions('h5'),
+      ),
     );
     if (resp.statusCode == 302) {
       throw StateError('一卡通支付接口重定向到登录：${resp.headers.value('location')}');
@@ -400,29 +508,78 @@ class SynjonesClient {
     String path, {
     Map<String, dynamic>? params,
     Options? options,
+    bool replay = true,
   }) async {
     final qp = {'synAccessSource': 'h5', ...?params};
-    try {
-      final resp = await _ycardDio.get(
+    final response = await _request(
+      () => _ycardDio.get(
         path,
         queryParameters: qp,
-        options: options,
-      );
-      if (resp.statusCode == 302) {
-        throw StateError('一卡通接口重定向到登录：${resp.headers.value('location')}');
+        options: (options ?? Options()).copyWith(
+          followRedirects: false,
+          headers: {
+            ...?options?.headers,
+            if (accessToken != null) 'synjones-auth': 'bearer $accessToken',
+          },
+        ),
+      ),
+      replay: replay,
+    );
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  // 查询可重放一次。写操作只恢复会话，不自动重复下单、付款、绑定或发码。
+  Future<Response<dynamic>> _request(
+    Future<Response<dynamic>> Function() send, {
+    bool replay = false,
+  }) async {
+    await init();
+    final epoch = _recovery.epoch;
+    var refreshed = false;
+    if (!loggedIn) {
+      if (!await restoreLogin()) throw const SessionExpired('一卡通');
+      refreshed = true;
+    }
+    while (true) {
+      if (epoch != _recovery.epoch || !loggedIn) {
+        throw const SessionExpired('一卡通');
       }
-      return Map<String, dynamic>.from(resp.data);
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
-        accessToken = null;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('synjones_access_token');
+      final version = _recovery.version;
+      final token = accessToken;
+      Response<dynamic> response;
+      try {
+        response = await send();
+      } on DioException catch (error) {
+        final rejected = error.response;
+        if (rejected == null || !_expired(rejected)) rethrow;
+        response = rejected;
       }
-      rethrow;
+      if (epoch != _recovery.epoch) throw const SessionExpired('一卡通');
+      if (!_expired(response)) return response;
+      if (refreshed) {
+        _recovery.rejected(version);
+        await _clearRejectedToken(token);
+        throw const SessionExpired('一卡通');
+      }
+      if (!await restoreLogin(requestedVersion: version)) {
+        await _clearRejectedToken(token);
+        throw const SessionExpired('一卡通');
+      }
+      if (!replay) {
+        throw StateError('一卡通已恢复登录，未重复提交。请先核对操作结果。');
+      }
+      refreshed = true;
     }
   }
 
+  bool _expired(Response<dynamic> value) => isSessionExpired(
+    status: value.statusCode,
+    body: value.data,
+    location: value.headers.value('location'),
+  );
+
   Future<void> logout() async {
+    await _recovery.pause();
     try {
       await _ycardDio.post(
         '/berserker-base/login/logout',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../api/jw_api.dart';
 import '../models/jw_models.dart';
 import '../../adaptive_ui.dart';
@@ -60,7 +61,7 @@ class _JwProgramPageState extends State<JwProgramPage>
           ? null
           : AdaptiveTopAppBar(title: const Text('培养方案')),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? Center(
               child: Column(
@@ -121,7 +122,7 @@ class _JwProgramPageState extends State<JwProgramPage>
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ExpansionTile(
+      child: CampusExpansion(
         leading: _moduleIcon(module),
         title: Text(
           module.name ?? '未命名模块',
@@ -151,7 +152,7 @@ class _JwProgramPageState extends State<JwProgramPage>
   }
 
   Widget _buildCourseTile(ProgramCourse course) {
-    return ListTile(
+    return CampusRow(
       dense: true,
       leading: Icon(
         course.compulsory ? Icons.check_box : Icons.check_box_outline_blank,

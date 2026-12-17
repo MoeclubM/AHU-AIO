@@ -4,8 +4,11 @@ import 'package:get/get.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:dynamic_color/dynamic_color.dart';
+
 import 'dart:io';
+
 import 'theme_manager.dart';
+import 'design/campus_theme.dart';
 import 'auth/auth_manager.dart';
 import 'miuix/liquid_glass_layer.dart';
 import 'miuix/miuix_theme.dart';
@@ -22,7 +25,7 @@ void main() async {
   await themeManager.loadThemeMode();
   await AuthManager().loadConfig();
   // 预加载液态玻璃着色器，避免底栏首帧缺少边缘高光。
-  await preloadLiquidGlassShaders();
+  if (themeManager.isMiuix) await preloadLiquidGlassShaders();
 
   runApp(MyApp(themeManager: themeManager));
 }
@@ -47,24 +50,19 @@ class MyApp extends StatelessWidget {
 
             final ThemeData light;
             final ThemeData dark;
-            final MiuixColors miuixLightColors;
-            final MiuixColors miuixDarkColors;
-
-            if (themeManager.isMiuix) {
-              miuixLightColors = miuixColorsFromSeed(
-                seed: effectiveKeyColor,
-                dark: false,
+            if (themeManager.isPrism) {
+              light = prismBridge(effectiveKeyColor, Brightness.light, false);
+              dark = prismBridge(
+                effectiveKeyColor,
+                Brightness.dark,
+                themeManager.isAmoled,
               );
-              miuixDarkColors = themeManager.isAmoled
-                  ? amoledColorScheme(keyColor: effectiveKeyColor)
-                  : miuixColorsFromSeed(seed: effectiveKeyColor, dark: true);
+            } else if (themeManager.isMiuix) {
               light = miuixLightTheme(keyColor: effectiveKeyColor);
               dark = themeManager.isAmoled
                   ? miuixAmoledTheme(keyColor: effectiveKeyColor)
                   : miuixDarkTheme(keyColor: effectiveKeyColor);
             } else {
-              miuixLightColors = lightColorScheme();
-              miuixDarkColors = darkColorScheme();
               if (themeManager.colorMode == ColorMode.monet &&
                   lightDynamic != null &&
                   darkDynamic != null) {
@@ -100,52 +98,38 @@ class MyApp extends StatelessWidget {
               themeManager.predictiveBack,
             );
 
-            final systemBrightness =
-                MediaQuery.maybePlatformBrightnessOf(context) ??
-                WidgetsBinding.instance.platformDispatcher.platformBrightness;
-            final currentBrightness = themeManager.colorMode == ColorMode.light
-                ? Brightness.light
-                : (themeManager.colorMode.isDark
-                      ? Brightness.dark
-                      : systemBrightness);
-
-            return MiuixTheme(
-              data: MiuixThemeData.of(
-                currentBrightness,
-                lightColors: miuixLightColors,
-                darkColors: miuixDarkColors,
-                // Miuix 模式始终走种子取色，组件默认色按动态取色分支。
-                isDynamic: themeManager.isMiuix,
-              ),
-              child: GetMaterialApp(
-                title: 'AHU AIO',
-                debugShowCheckedModeBanner: false,
-                localizationsDelegates: const [
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                supportedLocales: const [
-                  Locale('zh', 'CN'),
-                  Locale('en', 'US'),
-                ],
-                theme: effectiveLight,
-                darkTheme: effectiveDark,
-                themeMode: themeManager.themeModeEnum,
-                builder: (context, child) {
-                  final mediaQuery = MediaQuery.of(context);
-                  // 界面缩放：在系统文字缩放之上叠加用户设置的比例。
-                  final double scale =
-                      mediaQuery.textScaler.scale(1) * themeManager.uiScale;
-                  return MediaQuery(
-                    data: mediaQuery.copyWith(
-                      textScaler: TextScaler.linear(scale),
-                    ),
+            return GetMaterialApp(
+              title: 'AHU AIO',
+              debugShowCheckedModeBanner: false,
+              localizationsDelegates: const [
+                CampusStrings(),
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+              theme: effectiveLight,
+              darkTheme: effectiveDark,
+              themeMode: themeManager.themeModeEnum,
+              builder: (context, child) {
+                final mediaQuery = MediaQuery.of(context);
+                // 界面缩放：在系统文字缩放之上叠加用户设置的比例。
+                final double scale =
+                    mediaQuery.textScaler.scale(1) * themeManager.uiScale;
+                return MediaQuery(
+                  data: mediaQuery.copyWith(
+                    textScaler: TextScaler.linear(scale),
+                  ),
+                  child: CampusTheme(
+                    mode: themeManager.uiMode,
+                    seed: effectiveKeyColor,
+                    amoled: themeManager.isAmoled,
+                    glass: themeManager.prismGlass,
                     child: child ?? const SizedBox.shrink(),
-                  );
-                },
-                home: const MainLayoutScreen(),
-              ),
+                  ),
+                );
+              },
+              home: const MainLayoutScreen(),
             );
           },
         );

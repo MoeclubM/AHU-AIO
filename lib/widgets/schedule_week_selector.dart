@@ -1,3 +1,4 @@
+import 'package:ahu_aio/adaptive_ui.dart';
 import 'package:flutter/material.dart';
 
 class ScheduleWeekSelector extends StatefulWidget {
@@ -61,10 +62,8 @@ class _ScheduleWeekSelectorState extends State<ScheduleWeekSelector> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return SizedBox(
-      height: 36,
+      height: 48,
       child: SingleChildScrollView(
         controller: _scrollController,
         scrollDirection: Axis.horizontal,
@@ -78,21 +77,10 @@ class _ScheduleWeekSelectorState extends State<ScheduleWeekSelector> {
             return Padding(
               key: week == _focusWeek ? _focusWeekKey : null,
               padding: const EdgeInsets.symmetric(horizontal: 2.5),
-              child: ChoiceChip(
-                label: Text('第$week周'),
+              child: CampusChip(
+                label: isCurrent ? '第$week周 · 本周' : '第$week周',
                 selected: isSelected,
-                onSelected: (_) => widget.onSelected(week),
-                labelStyle: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? theme.colorScheme.onPrimary : null,
-                ),
-                selectedColor: theme.colorScheme.primary,
-                backgroundColor: isCurrent
-                    ? theme.colorScheme.primary.withOpacity(0.12)
-                    : null,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                visualDensity: VisualDensity.compact,
+                onPressed: () => widget.onSelected(week),
               ),
             );
           }),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../../theme_manager.dart';
@@ -13,10 +14,12 @@ import 'mainpage_service.dart';
 
 class MainPage extends StatefulWidget {
   final bool isActive;
+  final PreferredSizeWidget? sectionTabs;
   final PageController pageController;
   const MainPage({
     super.key,
     this.isActive = false,
+    this.sectionTabs,
     required this.pageController,
   });
 
@@ -88,6 +91,7 @@ class _MainPageState extends State<MainPage>
     return Scaffold(
       appBar: showTitle
           ? AdaptiveTopAppBar(
+              bottom: widget.sectionTabs,
               title: const Text('安大微教务'),
               actions: [
                 AdaptiveIconButton(
@@ -108,16 +112,23 @@ class _MainPageState extends State<MainPage>
       body: SafeArea(
         top: !showTitle,
         bottom: false,
-        child: PageView(
-          physics: const NeverScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          controller: widget.pageController,
+        child: Column(
           children: [
-            HomePage(isVisible: _currentPage == 0, embed: true),
-            const SchedulePage(embed: true),
-            const GradesPage(embed: true),
-            const RoomPage(embed: true),
+            if (!showTitle && widget.sectionTabs != null) widget.sectionTabs!,
+            Expanded(
+              child: PageView(
+                physics: const NeverScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                controller: widget.pageController,
+                children: [
+                  HomePage(isVisible: _currentPage == 0, embed: true),
+                  const SchedulePage(embed: true),
+                  const GradesPage(embed: true),
+                  const RoomPage(embed: true),
+                ],
+              ),
+            ),
           ],
         ),
       ),

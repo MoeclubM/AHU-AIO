@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../api/jw_api.dart';
 import '../models/jw_models.dart';
 import '../../schedule_cache_bootstrap.dart';
@@ -369,9 +371,9 @@ class JwScheduleService extends ChangeNotifier {
           final start = DateTime.tryParse(semester.startDate ?? '');
           return start != null && !_dateOnly(start).isAfter(_dateOnly(today));
         }).toList()..sort(
-          (a, b) => DateTime.parse(
-            b.startDate!,
-          ).compareTo(DateTime.parse(a.startDate!)),
+          (a, b) =>
+              DateTime.parse(b.startDate!)
+                  .compareTo(DateTime.parse(a.startDate!)),
         );
     return started.isEmpty ? null : started.first;
   }
@@ -379,9 +381,8 @@ class JwScheduleService extends ChangeNotifier {
   int _weekForDate(JwSemesterInfo semester, DateTime date) {
     final start = DateTime.tryParse(semester.startDate ?? '');
     if (start == null) return 1;
-    final firstMonday = _dateOnly(
-      start,
-    ).subtract(Duration(days: start.weekday - DateTime.monday));
+    final firstMonday = _dateOnly(start)
+        .subtract(Duration(days: start.weekday - DateTime.monday));
     final week = _dateOnly(date).difference(firstMonday).inDays ~/ 7 + 1;
     return week.clamp(1, 25).toInt();
   }

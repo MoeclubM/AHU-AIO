@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../api/jw_api.dart';
 import '../models/jw_models.dart';
 import '../../adaptive_ui.dart';
@@ -131,7 +132,7 @@ class _JwGradesPageState extends State<JwGradesPage>
           ? null
           : AdaptiveTopAppBar(title: const Text('成绩查询')),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? Center(
               child: Column(

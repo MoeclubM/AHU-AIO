@@ -1,5 +1,6 @@
 // ignore_for_file: sized_box_for_whitespace, unnecessary_brace_in_string_interps, unused_local_variable
 import 'package:flutter/material.dart';
+
 import '../api/getplan.dart';
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
@@ -39,7 +40,7 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
       _isLoading = true;
     });
 
-    final data = await PlanApi.getPlanCompletion(globals.idToken!);
+    final data = await PlanApi.getPlanCompletion(globals.idToken ?? '');
 
     setState(() {
       _planData = data;
@@ -69,10 +70,10 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
           ],
         ),
       ),
-      body: RefreshIndicator(
+      body: CampusRefresh(
         onRefresh: _loadPlanData,
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: CampusProgress())
             : _error != null
             ? _buildErrorWidget()
             : TabBarView(
@@ -172,7 +173,7 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
               style: TextStyle(fontSize: 14, color: Colors.grey),
             ),
             const SizedBox(height: 16),
-            LinearProgressIndicator(
+            CampusLinearProgress(
               value: percentage / 100,
               backgroundColor: Colors.grey.shade300,
               valueColor: AlwaysStoppedAnimation<Color>(
@@ -201,13 +202,13 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ExpansionTile(
+      child: CampusExpansion(
         title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            LinearProgressIndicator(
+            CampusLinearProgress(
               value: percentage / 100,
               backgroundColor: Colors.grey.shade300,
               valueColor: AlwaysStoppedAnimation<Color>(
@@ -231,7 +232,7 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
         ),
         children: [
           if (courses.isNotEmpty) ...[
-            const Divider(),
+            const CampusDivider(),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -251,7 +252,7 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
               ),
             ),
           ] else ...[
-            const Divider(),
+            const CampusDivider(),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
@@ -527,7 +528,7 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
+      child: CampusRow(
         contentPadding: const EdgeInsets.all(16),
         title: Text(
           courseName,

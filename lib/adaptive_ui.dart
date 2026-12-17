@@ -1,13 +1,19 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import 'ks_widgets.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:flutter_miuix/miuix.dart' as mx hide MiuixFontWeightAdjustment;
+
+export 'design/adaptive_controls.dart';
+export 'design/overlays.dart';
 import 'miuix/miuix_components.dart';
 import 'miuix/miuix_floating_bar.dart';
 import 'theme_manager.dart';
 
 /// 当前是否为 Miuix 风格。MD3 模式返回 false。
 bool isMiuixUi() => ThemeManager().isMiuix;
+bool isPrismUi() => ThemeManager().isPrism;
 
 /// 内容页底部预留高度。
 ///
@@ -49,6 +55,19 @@ class AdaptiveSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Text(
+          title,
+          style: prism.AppTextStyle.footnote
+              .of(context)
+              .copyWith(
+                color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+      );
+    }
     if (isMiuixUi()) return MiuixSmallTitle(title);
     // M3 分组标题 = titleSmall + onSurfaceVariant（primary 不是标题角色）。
     final theme = Theme.of(context);
@@ -77,7 +96,7 @@ class AdaptiveCard extends StatelessWidget {
     required this.child,
     this.padding,
     this.margin,
-    this.borderRadius = 16,
+    this.borderRadius,
     this.color,
     this.onTap,
     this.elevation,
@@ -87,7 +106,7 @@ class AdaptiveCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets? padding;
   final EdgeInsets? margin;
-  final double borderRadius;
+  final double? borderRadius;
   final Color? color;
   final VoidCallback? onTap;
   final double? elevation;
@@ -95,10 +114,35 @@ class AdaptiveCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      final inset = padding ?? EdgeInsets.zero;
+      final shape = prism.AppShape.all(borderRadius ?? 18);
+      return Padding(
+        padding: margin ?? EdgeInsets.zero,
+        child: color == null && border == null
+            ? prism.Card(
+                radius: borderRadius,
+                padding: inset,
+                onPressed: onTap,
+                child: child,
+              )
+            : prism.PressRegion(
+                onTap: onTap,
+                shape: shape,
+                overlay: prism.PressRegion.pressOverlay,
+                child: prism.Surface(
+                  color: color ?? prism.Theme.of(context).colorScheme.surface,
+                  shape: shape.copyWith(side: border ?? BorderSide.none),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(padding: inset, child: child),
+                ),
+              ),
+      );
+    }
     if (isMiuixUi()) {
       final scheme = Theme.of(context).colorScheme;
       Widget content = MiuixCard(
-        cornerRadius: borderRadius,
+        cornerRadius: borderRadius ?? 16,
         insideMargin: padding ?? EdgeInsets.zero,
         colors: color == null
             ? null
@@ -110,28 +154,19 @@ class AdaptiveCard extends StatelessWidget {
       }
       return Padding(padding: margin ?? EdgeInsets.zero, child: content);
     }
-    // M3：圆角、elevation、颜色全部交给 CardTheme / Card 默认值，
-    // 不再套用 Miuix 的 20 圆角；调用方显式传 borderRadius 时才覆盖。
-    Widget content = Padding(padding: padding ?? EdgeInsets.zero, child: child);
-    if (onTap != null) {
-      content = InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: content,
-      );
-    }
-    return Card(
+    final content = Padding(padding: padding ?? EdgeInsets.zero, child: child);
+    return Card.filled(
       margin: margin ?? EdgeInsets.zero,
       color: color,
       elevation: elevation,
-      shape: (borderRadius == 20 && border == null)
+      shape: border == null
           ? null
           : RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(borderRadius),
-              side: border ?? BorderSide.none,
+              borderRadius: BorderRadius.circular(12),
+              side: border!,
             ),
       clipBehavior: Clip.antiAlias,
-      child: content,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }
@@ -149,34 +184,37 @@ class AdaptivePageHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final bool miuix = isMiuixUi();
 
+    if (ThemeManager().isMaterial3) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            BackButton(onPressed: onBack),
+            Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 设计稿：Miuix 用**普通返回箭头**（无底板），MD3 用**圆形实底按钮**。
-          if (miuix)
-            AdaptiveIconButton(
-              onPressed: onBack ?? () => Navigator.maybePop(context),
-              icon: MiuixIcons.arrowBack(),
-              size: 24,
-            )
-          else
-            Material(
-              color: scheme.surfaceContainerHigh,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onBack ?? () => Navigator.maybePop(context),
-                child: const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Icon(Icons.arrow_back, size: 22),
-                ),
-              ),
-            ),
-          SizedBox(height: miuix ? 18 : 8),
-          Text(title, style: _headerStyle(context, miuix, scheme)),
+          AdaptiveIconButton(
+            onPressed: onBack ?? () => Navigator.maybePop(context),
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: miuix
+                ? MiuixIcons.arrowBack()
+                : const Icon(Icons.arrow_back_ios_new_rounded),
+            size: 24,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: miuix
+                ? _headerStyle(context, true, scheme)
+                : prism.AppTextStyle.title1.of(context, emphasized: true),
+          ),
         ],
       ),
     );
@@ -189,9 +227,18 @@ class AdaptiveDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16),
+        child: prism.Divider(height: 1),
+      );
+    }
     final scheme = Theme.of(context).colorScheme;
     if (isMiuixUi()) {
-      return const Divider(height: 0.5, indent: 20, endIndent: 20);
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 20),
+        child: mx.MiuixHorizontalDivider(),
+      );
     }
     // M3：分隔线直接用 outlineVariant 全不透明，不再叠 alpha。
     return Divider(
@@ -229,7 +276,7 @@ class AdaptiveSettingsGroup extends StatelessWidget {
     for (int i = 0; i < children.length; i++) {
       if (i > 0) {
         rows.add(
-          miuix
+          !ThemeManager().isMaterial3
               ? const AdaptiveDivider()
               : Divider(
                   height: 1,
@@ -244,13 +291,18 @@ class AdaptiveSettingsGroup extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: miuix
+      child: isPrismUi()
+          ? prism.Card(
+              padding: EdgeInsets.zero,
+              child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+            )
+          : miuix
           ? MiuixCard(
               cornerRadius: 20,
               insideMargin: EdgeInsets.zero,
               child: Column(mainAxisSize: MainAxisSize.min, children: rows),
             )
-          : Card(
+          : Card.filled(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: Column(mainAxisSize: MainAxisSize.min, children: rows),
@@ -278,6 +330,18 @@ class AdaptiveSettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return prism.PressRegion(
+        onTap: onTap,
+        overlay: prism.PressRegion.pressOverlay,
+        child: prism.ListRow(
+          title: Text(title),
+          leading: leading,
+          subtitle: summary == null ? null : Text(summary!),
+          trailing: trailing,
+        ),
+      );
+    }
     if (isMiuixUi()) {
       return MiuixComponent(
         title: title,
@@ -318,6 +382,19 @@ class AdaptiveSwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return AdaptiveSettingsTile(
+        title: title,
+        summary: summary,
+        leading: leading,
+        trailing: prism.Switch(
+          value: value,
+          onChanged: enabled ? onChanged : null,
+          semanticLabel: title,
+        ),
+        onTap: enabled ? () => onChanged(!value) : null,
+      );
+    }
     if (isMiuixUi()) {
       return MiuixSwitchPreference(
         title: title,
@@ -328,17 +405,17 @@ class AdaptiveSwitchTile extends StatelessWidget {
         onChanged: onChanged,
       );
     }
-    // KernelSU SwitchItem：ListTile + ExpressiveSwitch 作 trailing。
-    return ListTile(
+    return SwitchListTile(
       title: Text(title),
       subtitle: summary != null ? Text(summary!) : null,
-      leading: leading,
-      trailing: ExpressiveSwitch(
-        value: value,
-        enabled: enabled,
-        onChanged: onChanged,
+      secondary: leading,
+      value: value,
+      onChanged: enabled ? onChanged : null,
+      thumbIcon: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? const Icon(Icons.check)
+            : null,
       ),
-      onTap: enabled ? () => onChanged(!value) : null,
     );
   }
 }
@@ -360,6 +437,23 @@ class AdaptivePrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      final colors = prism.Theme.of(context).colorScheme;
+      final style = prism.ButtonStyle.from(
+        minimumSize: Size(
+          minimumSize.width.isFinite ? minimumSize.width : 64,
+          minimumSize.height,
+        ),
+      );
+      return icon == null
+          ? prism.FilledButton(onPressed: onPressed, style: style, child: child)
+          : prism.FilledButton.icon(
+              onPressed: onPressed,
+              style: style,
+              icon: icon!,
+              label: child,
+            );
+    }
     if (isMiuixUi()) {
       return MiuixPrimaryButton(
         onPressed: onPressed,
@@ -393,6 +487,25 @@ class AdaptiveDangerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      final colors = prism.Theme.of(context).colorScheme;
+      final style = prism.ButtonStyle.from(
+        minimumSize: Size(
+          minimumSize.width.isFinite ? minimumSize.width : 64,
+          minimumSize.height,
+        ),
+        backgroundColor: colors.error,
+        foregroundColor: colors.onError,
+      );
+      return icon == null
+          ? prism.FilledButton(onPressed: onPressed, style: style, child: child)
+          : prism.FilledButton.icon(
+              onPressed: onPressed,
+              style: style,
+              icon: icon!,
+              label: child,
+            );
+    }
     if (isMiuixUi()) {
       return MiuixDangerButton(
         onPressed: onPressed,
@@ -467,6 +580,16 @@ class AdaptiveTextButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      final label = child ?? Text(text ?? '');
+      return icon == null
+          ? prism.TextButton(onPressed: onPressed, child: label)
+          : prism.TextButton.icon(
+              onPressed: onPressed,
+              icon: icon!,
+              label: label,
+            );
+    }
     final Widget label = child ?? Text(text ?? '');
     if (isMiuixUi()) {
       return MiuixTextButton(onPressed: onPressed, icon: icon, child: label);
@@ -500,6 +623,17 @@ class AdaptiveIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return prism.IconButton(
+        icon: icon,
+        onPressed: onPressed,
+        tooltip: tooltip,
+        iconSize: size,
+        style: color == null
+            ? null
+            : prism.ButtonStyle.from(foregroundColor: color),
+      );
+    }
     if (isMiuixUi()) {
       final Widget button = MiuixIconButton(
         icon: icon,
@@ -538,6 +672,25 @@ class AdaptiveSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      final colors = prism.Theme.of(context).colorScheme;
+      final style = prism.ButtonStyle.from(
+        minimumSize: Size(
+          minimumSize.width.isFinite ? minimumSize.width : 64,
+          minimumSize.height,
+        ),
+        backgroundColor: colors.secondaryContainer,
+        foregroundColor: colors.onSecondaryContainer,
+      );
+      return icon == null
+          ? prism.FilledButton(onPressed: onPressed, style: style, child: child)
+          : prism.FilledButton.icon(
+              onPressed: onPressed,
+              style: style,
+              icon: icon!,
+              label: child,
+            );
+    }
     if (isMiuixUi()) {
       return MiuixButton(
         onPressed: onPressed,
@@ -575,6 +728,27 @@ class AdaptiveOutlinedButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      final colors = prism.Theme.of(context).colorScheme;
+      final style = prism.ButtonStyle.from(
+        minimumSize: Size(
+          minimumSize.width.isFinite ? minimumSize.width : 64,
+          minimumSize.height,
+        ),
+      );
+      return icon == null
+          ? prism.OutlinedButton(
+              onPressed: onPressed,
+              style: style,
+              child: child,
+            )
+          : prism.OutlinedButton.icon(
+              onPressed: onPressed,
+              style: style,
+              icon: icon!,
+              label: child,
+            );
+    }
     if (isMiuixUi()) {
       final scheme = Theme.of(context).colorScheme;
       return MiuixButton(
@@ -615,6 +789,7 @@ class AdaptiveTabBar extends StatelessWidget implements PreferredSizeWidget {
     this.controller,
     this.onTap,
     this.isScrollable = false,
+    this.secondary = false,
     this.padding,
     this.height,
   });
@@ -626,65 +801,92 @@ class AdaptiveTabBar extends StatelessWidget implements PreferredSizeWidget {
   final EdgeInsetsGeometry? padding;
   final double? height;
 
-  double _calculateHeight() {
-    if (height != null) return height!;
-    double maxHeight = 46.0;
-    for (final Widget item in tabs) {
-      if (item is PreferredSizeWidget) {
-        maxHeight = math.max(item.preferredSize.height, maxHeight);
-      }
-    }
-    return maxHeight;
+  final bool secondary;
+
+  @override
+  Size get preferredSize {
+    if (height != null) return Size.fromHeight(height!);
+    if (!ThemeManager().isMaterial3) return const Size.fromHeight(52);
+    return TabBar(tabs: tabs).preferredSize;
   }
 
   @override
-  Size get preferredSize => Size.fromHeight(_calculateHeight());
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    if (isMiuixUi()) {
-      return Padding(
-        padding:
-            padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: SizedBox(
-          height: height,
-          child: TabBar(
-            controller: controller,
-            onTap: onTap,
-            isScrollable: isScrollable,
-            tabAlignment: isScrollable ? TabAlignment.start : null,
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicator: ShapeDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              shape: const MiuixSquircleBorder(cornerRadius: 12),
-            ),
-            labelColor: scheme.primary,
-            unselectedLabelColor: scheme.onSurfaceVariant,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.normal,
-              fontSize: 14,
-            ),
-            tabs: tabs,
-          ),
-        ),
+    if (ThemeManager().isMaterial3) {
+      final scroll =
+          isScrollable ||
+          (tabs.length >= 3 &&
+              (MediaQuery.sizeOf(context).width < 360 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 18));
+      if (secondary) {
+        return TabBar.secondary(
+          controller: controller,
+          onTap: onTap,
+          isScrollable: scroll,
+          tabAlignment: scroll ? TabAlignment.start : null,
+          padding: padding,
+          tabs: tabs,
+        );
+      }
+      return TabBar(
+        controller: controller,
+        onTap: onTap,
+        isScrollable: scroll,
+        tabAlignment: scroll ? TabAlignment.start : null,
+        padding: padding,
+        tabs: tabs,
       );
     }
-    return TabBar(
-      controller: controller,
-      onTap: onTap,
-      isScrollable: isScrollable,
-      tabAlignment: isScrollable ? TabAlignment.start : null,
-      padding: padding,
-      tabs: tabs,
+    final state = controller ?? DefaultTabController.of(context);
+    final labels = [for (final tab in tabs) (tab as Tab).text ?? ''];
+    return Padding(
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: SizedBox(
+        height: height ?? 44,
+        child: ListenableBuilder(
+          listenable: state,
+          builder: (context, _) {
+            void select(int i) {
+              if (MediaQuery.disableAnimationsOf(context)) {
+                state.index = i;
+              } else {
+                state.animateTo(i);
+              }
+              onTap?.call(i);
+            }
+
+            if (isMiuixUi()) {
+              return mx.MiuixTabRow(
+                tabs: labels,
+                selectedTabIndex: state.index,
+                onTabSelected: select,
+              );
+            }
+            final segment = prism.SegmentedControl<int>(
+              segments: [for (final (i, text) in labels.indexed) (i, text)],
+              value: state.index,
+              onChanged: select,
+            );
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final width =
+                    labels.fold<int>(
+                      0,
+                      (n, label) => math.max(n, label.length),
+                    ) *
+                    MediaQuery.textScalerOf(context).scale(14);
+                final requiredWidth = (width + 22) * labels.length;
+                if (constraints.maxWidth >= requiredWidth) return segment;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(width: requiredWidth, child: segment),
+                );
+              },
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -711,6 +913,18 @@ class AdaptiveFloatingActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return prism.IconButton.filled(
+        icon: child,
+        onPressed: onPressed,
+        tooltip: tooltip,
+        style: prism.ButtonStyle.from(
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
+          minimumSize: const Size.square(56),
+        ),
+      );
+    }
     if (isMiuixUi()) {
       final scheme = Theme.of(context).colorScheme;
       final Color bg = backgroundColor ?? scheme.primary;
@@ -768,24 +982,110 @@ class AdaptiveAlertDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool miuix = isMiuixUi();
+    if (isPrismUi()) {
+      final heading = title is Text ? (title as Text).data : null;
+      return prism.AlertDialog(
+        title: heading ?? '',
+        destructive: actions?.lastOrNull is AdaptiveDangerButton,
+        actions: actions,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [if (heading == null && title != null) title!, ?content],
+        ),
+      );
+    }
+    if (isMiuixUi()) {
+      return SafeArea(
+        child: AnimatedPadding(
+          padding: MediaQuery.viewInsetsOf(context) + const EdgeInsets.all(18),
+          duration: const Duration(milliseconds: 180),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: MiuixCard(
+                cornerRadius: 30,
+                insideMargin: const EdgeInsets.symmetric(
+                  vertical: 20,
+                  horizontal: 18,
+                ),
+                child: DefaultTextStyle(
+                  style: Theme.of(context).textTheme.bodyMedium!,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (title != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: DefaultTextStyle(
+                            style: MiuixTheme.of(context).textStyles.title3,
+                            child: title!,
+                          ),
+                        ),
+                      if (content != null)
+                        Flexible(child: SingleChildScrollView(child: content!)),
+                      if (actions?.isNotEmpty == true)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: actions!,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return AlertDialog(
       title: title,
       content: content,
-      contentPadding:
-          contentPadding ?? EdgeInsets.fromLTRB(24, 20, 24, miuix ? 16 : 24),
+      contentPadding: contentPadding,
       actions: actions,
-      actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      scrollable: true,
     );
   }
 }
 
-/// 打开自适应应用弹窗（避免与 Flutter Material 的 showAdaptiveDialog 冲突）。
 Future<T?> showAdaptiveAppDialog<T>({
   required BuildContext context,
   required Widget Function(BuildContext) builder,
   bool barrierDismissible = true,
 }) {
+  if (isPrismUi() &&
+      Localizations.of<prism.UiLocalizations>(context, prism.UiLocalizations) !=
+          null) {
+    return prism.showFloatingDialog<T>(
+      context: context,
+      dismissible: barrierDismissible,
+      child: Builder(builder: builder),
+    );
+  }
+  if (!ThemeManager().isMaterial3) {
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: barrierDismissible,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      pageBuilder: (ctx, _, _) => builder(ctx),
+      transitionBuilder: (ctx, animation, _, child) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.95, end: 1.0).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
   return showDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
@@ -853,44 +1153,55 @@ Future<T?> showAdaptiveChoiceDialog<T>({
   required String title,
   required List<AdaptiveChoice<T>> options,
   required T current,
-}) {
-  return showDialog<T>(
+}) async {
+  // 先让旧风格的弹窗退出，再更新全局组件树。否则退出动画中的
+  // Prism 选择项可能变成没有 Material 祖先的 ListTile。
+  ModalRoute<dynamic>? dialog;
+  final choice = await showAdaptiveAppDialog<T>(
     context: context,
     builder: (ctx) {
-      final bool miuix = isMiuixUi();
-      return AlertDialog(
+      dialog = ModalRoute.of(ctx);
+      final items = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final option in options)
+            if (isMiuixUi())
+              MiuixRadioButtonPreference(
+                title: option.label,
+                summary: option.summary,
+                selected: option.value == current,
+                radioButtonLocation: MiuixRadioButtonLocation.end,
+                onClick: () => Navigator.pop(ctx, option.value),
+              )
+            else if (isPrismUi())
+              AdaptiveSettingsTile(
+                title: option.label,
+                summary: option.summary,
+                trailing: option.value == current
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.pop(ctx, option.value),
+              )
+            else
+              RadioListTile<T>(
+                title: Text(option.label),
+                subtitle: option.summary == null ? null : Text(option.summary!),
+                value: option.value,
+              ),
+        ],
+      );
+      return AdaptiveAlertDialog(
         title: Text(title),
-        contentPadding: EdgeInsets.symmetric(vertical: miuix ? 6 : 12),
         content: SizedBox(
           width: 320,
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (int i = 0; i < options.length; i++) ...[
-                  if (i > 0 && !miuix) const SizedBox(height: 2),
-                  if (miuix)
-                    MiuixRadioButtonPreference(
-                      title: options[i].label,
-                      summary: options[i].summary,
-                      selected: options[i].value == current,
-                      radioButtonLocation: MiuixRadioButtonLocation.end,
-                      onClick: () => Navigator.pop(ctx, options[i].value),
-                    )
-                  else
-                    RadioListTile<T>(
-                      title: Text(options[i].label),
-                      subtitle: options[i].summary != null
-                          ? Text(options[i].summary!)
-                          : null,
-                      value: options[i].value,
-                      groupValue: current,
-                      onChanged: (v) => Navigator.pop(ctx, v),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                ],
-              ],
-            ),
+            child: ThemeManager().isMaterial3
+                ? RadioGroup<T>(
+                    groupValue: current,
+                    onChanged: (value) => Navigator.pop(ctx, value),
+                    child: items,
+                  )
+                : items,
           ),
         ),
         actions: [
@@ -902,6 +1213,8 @@ Future<T?> showAdaptiveChoiceDialog<T>({
       );
     },
   );
+  await dialog?.completed;
+  return choice;
 }
 
 /// 页头大标题样式。

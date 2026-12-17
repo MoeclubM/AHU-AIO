@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
@@ -57,8 +58,7 @@ class _PlanQueryPageState extends State<PlanQueryPage> {
         ),
         headers: {
           'Cookie': globals.idToken ?? '',
-          'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
         },
       );
   }
@@ -83,7 +83,7 @@ class _PlanQueryPageState extends State<PlanQueryPage> {
           if (_isLoading)
             Container(
               color: Theme.of(context).colorScheme.surface,
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(child: CampusProgress()),
             ),
           if (_error != null)
             Container(

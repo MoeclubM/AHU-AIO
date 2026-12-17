@@ -5,6 +5,8 @@ import 'package:ahu_aio/auth/auth_manager.dart';
 import 'package:ahu_aio/advanced_settings_screen.dart';
 import 'package:ahu_aio/app_settings_screen.dart';
 
+import 'support/campus_test_host.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -95,6 +97,24 @@ void main() {
       expect(prefs.containsKey('finance_password'), isFalse);
     });
 
+    test('更换学号不复用另一账号的已存密码', () async {
+      SharedPreferences.setMockInitialValues({
+        'username': 'first',
+        'password': 'fixture',
+        'savePassword': true,
+        'finance_password': 'fixture-card',
+      });
+      final result = await AuthManager().loginAllPlatforms(
+        usernameOverride: 'second',
+      );
+      expect(result.allSuccess, isFalse);
+      expect(result.finance.message, AuthManager.differentAccount);
+      expect(
+        (await SharedPreferences.getInstance()).getString('username'),
+        'first',
+      );
+    });
+
     test('loginAllPlatforms returns failure when username is empty', () async {
       final manager = AuthManager();
       final result = await manager.loginAllPlatforms();
@@ -126,59 +146,58 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    testWidgets('displays 密码认证行为 and switches between options via bottom sheet', (
-      tester,
-    ) async {
-      final manager = AuthManager();
-      await manager.setBehavior(AuthBehavior.unified);
+    testWidgets(
+      'displays 密码认证行为 and switches between options via bottom sheet',
+      (tester) async {
+        final manager = AuthManager();
+        await manager.setBehavior(AuthBehavior.unified);
 
-      await tester.pumpWidget(
-        const MaterialApp(home: AdvancedSettingsScreen()),
-      );
-      await tester.pump();
+        await tester.pumpWidget(host(const AdvancedSettingsScreen()));
+        await tester.pump();
 
-      // Check title and item
-      expect(find.text('高级'), findsOneWidget);
-      expect(find.text('密码认证行为'), findsOneWidget);
-      expect(find.text('统一密码认证'), findsWidgets);
+        // Check title and item
+        expect(find.text('高级'), findsOneWidget);
+        expect(find.text('密码认证行为'), findsOneWidget);
+        expect(find.text('统一密码认证'), findsWidgets);
 
-      // In unified mode, shows info card
-      expect(find.textContaining('当前为统一密码认证模式'), findsOneWidget);
-      expect(find.text('微教务平台'), findsNothing);
+        // In unified mode, shows info card
+        expect(find.textContaining('当前为统一密码认证模式'), findsOneWidget);
+        expect(find.text('微教务平台'), findsNothing);
 
-      // Tap 密码认证行为 to open bottom sheet
-      await tester.tap(find.text('密码认证行为'));
-      await tester.pumpAndSettle();
+        // Tap 密码认证行为 to open bottom sheet
+        await tester.tap(find.text('密码认证行为'));
+        await tester.pumpAndSettle();
 
-      // Check options in modal bottom sheet
-      expect(find.text('统一密码认证'), findsWidgets);
-      expect(find.text('独立密码认证'), findsOneWidget);
-      expect(find.text('各业务平台使用各自独立的账号密码分别认证与维护'), findsOneWidget);
+        // Check options in modal bottom sheet
+        expect(find.text('统一密码认证'), findsWidgets);
+        expect(find.text('独立密码认证'), findsOneWidget);
+        expect(find.text('各业务平台使用各自独立的账号密码分别认证与维护'), findsOneWidget);
 
-      // Tap 独立密码认证
-      await tester.tap(find.text('独立密码认证'));
-      await tester.pumpAndSettle();
+        // Tap 独立密码认证
+        await tester.tap(find.text('独立密码认证'));
+        await tester.pumpAndSettle();
 
-      // Verify AuthManager updated and persisted
-      expect(manager.behavior, AuthBehavior.independent);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('auth_behavior'), 'independent');
+        // Verify AuthManager updated and persisted
+        expect(manager.behavior, AuthBehavior.independent);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('auth_behavior'), 'independent');
 
-      // Verify UI updated to independent mode with 3 platform boxes and verification buttons
-      expect(find.text('独立密码认证'), findsWidgets);
-      expect(find.text('独立密码配置'), findsOneWidget);
-      expect(find.text('认证学号/账号'), findsOneWidget);
-      expect(find.text('微教务平台'), findsOneWidget);
-      expect(find.text('安大教务系统 (CAS)'), findsOneWidget);
-      expect(find.text('一卡通系统 (CAS)'), findsOneWidget);
-      expect(find.text('验证'), findsNWidgets(3));
+        // Verify UI updated to independent mode with 3 platform boxes and verification buttons
+        expect(find.text('独立密码认证'), findsWidgets);
+        expect(find.text('独立密码配置'), findsOneWidget);
+        expect(find.text('认证学号/账号'), findsOneWidget);
+        expect(find.text('微教务平台'), findsOneWidget);
+        expect(find.text('安大教务系统 (CAS)'), findsOneWidget);
+        expect(find.text('一卡通系统 (CAS)'), findsOneWidget);
+        expect(find.text('验证'), findsNWidgets(3));
 
-      // Verify all platforms login triggered
-      expect(find.textContaining('全平台登录'), findsOneWidget);
+        // Verify all platforms login triggered
+        expect(find.textContaining('全平台登录'), findsOneWidget);
 
-      // Clean up
-      await manager.setBehavior(AuthBehavior.unified);
-    });
+        // Clean up
+        await manager.setBehavior(AuthBehavior.unified);
+      },
+    );
 
     testWidgets(
       'shows warning when tapping 验证 with empty fields in independent mode',
@@ -186,9 +205,7 @@ void main() {
         final manager = AuthManager();
         await manager.setBehavior(AuthBehavior.independent);
 
-        await tester.pumpWidget(
-          const MaterialApp(home: AdvancedSettingsScreen()),
-        );
+        await tester.pumpWidget(host(const AdvancedSettingsScreen()));
         await tester.pump();
 
         // Tap first 验证 button with empty username

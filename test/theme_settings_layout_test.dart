@@ -1,3 +1,4 @@
+import 'package:flutter_miuix/miuix.dart' as mx;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,7 +11,7 @@ import 'package:ahu_aio/theme_settings_screen.dart';
 ///
 /// 设计稿里两种风格的布局是**相反**的，这点很容易在重构时又搞混：
 /// - Miuix：所有行装在**同一张卡片**里，行内**没有**前置图标；
-/// - MD3：**每行一张独立卡片**，行内**有**前置图标。
+/// - MD3：按外观、交互与显示分组，行内**有**前置图标。
 ///
 /// 另外界面的缩放是卡内**内联滑块**，不再走弹窗。
 void main() {
@@ -73,7 +74,7 @@ void main() {
     }
   });
 
-  testWidgets('MD3：每行一张独立卡片，且行内有前置图标', (tester) async {
+  testWidgets('MD3：按语义分两组，且行内有前置图标', (tester) async {
     await pump(tester, UiMode.material3);
 
     expect(find.byType(Card), findsWidgets);
@@ -83,26 +84,77 @@ void main() {
     for (final IconData icon in <IconData>[
       Icons.dark_mode_outlined,
       Icons.palette_outlined,
-      Icons.color_lens_outlined,
+      Icons.tonality_outlined,
       Icons.swipe_outlined,
       Icons.format_size_outlined,
     ]) {
       expect(find.byIcon(icon), findsOneWidget, reason: 'MD3 每行都应有前置图标');
     }
 
-    // 卡片数量 = 行数。
+    // 两组卡片中使用官方 ListTile / SwitchListTile。
     final Finder cards = find.byType(Card);
-    expect(tester.widgetList(cards).length, greaterThanOrEqualTo(6));
+    expect(cards, findsNWidgets(2));
+    expect(
+      find.descendant(of: cards.first, matching: find.byType(ListTile)),
+      findsAtLeastNWidgets(4),
+    );
+    expect(
+      find.descendant(of: cards.last, matching: find.byType(SwitchListTile)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('界面缩放是卡内内联滑块，不是弹窗', (tester) async {
     for (final UiMode mode in <UiMode>[UiMode.miuix, UiMode.material3]) {
       await pump(tester, mode);
-      expect(find.byType(Slider), findsOneWidget, reason: '$mode 下界面缩放应有内联滑块');
+      expect(
+        find.byType(mode == UiMode.miuix ? mx.MiuixSlider : Slider),
+        findsOneWidget,
+        reason: '$mode 下界面缩放应有内联滑块',
+      );
       // 不应弹出对话框。
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('确定'), findsNothing);
     }
+  });
+
+  testWidgets('MD3 缩放使用断轨竖柄，拖动立即改变缩放', (tester) async {
+    await ThemeManager().setUiScale(1);
+    addTearDown(() => ThemeManager().setUiScale(1));
+    await pump(tester, UiMode.material3);
+    final finder = find.byType(Slider);
+    // ignore: deprecated_member_use
+    expect(tester.widget<Slider>(finder).year2023, isFalse);
+    await tester.drag(finder, const Offset(65, 0));
+    await tester.pumpAndSettle();
+    expect(ThemeManager().uiScale, greaterThan(1));
+  });
+
+  testWidgets('Miuix 关闭态不是禁用态，且还能切换', (tester) async {
+    await ThemeManager().setPredictiveBack(false);
+    addTearDown(() => ThemeManager().setPredictiveBack(false));
+    await pump(tester, UiMode.miuix);
+    final row = find.widgetWithText(mx.MiuixSwitchPreference, '预测性返回手势');
+    final off = tester.widget<mx.MiuixSwitchPreference>(row);
+    expect(off.enabled, isTrue);
+    expect(off.value, isFalse);
+    final colors = off.switchColors!;
+    expect(colors.uncheckedThumbColor.a, 1.0);
+    expect(
+      colors.uncheckedTrackColor,
+      isNot(colors.disabledUncheckedTrackColor),
+    );
+    final a = colors.uncheckedThumbColor.computeLuminance();
+    final b = colors.uncheckedTrackColor.computeLuminance();
+    expect(
+      (a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05)),
+      greaterThanOrEqualTo(3),
+    );
+    await tester.tap(
+      find.descendant(of: row, matching: find.byType(mx.MiuixSwitch)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<mx.MiuixSwitchPreference>(row).value, isTrue);
   });
 
   testWidgets('缩放滑块直接改主题管理器，无需确认', (tester) async {
@@ -110,7 +162,7 @@ void main() {
     final double before = ThemeManager().uiScale;
     addTearDown(() => ThemeManager().setUiScale(1.0));
 
-    await tester.drag(find.byType(Slider), const Offset(60, 0));
+    await tester.drag(find.byType(mx.MiuixSlider), const Offset(60, 0));
     await tester.pumpAndSettle();
 
     expect(ThemeManager().uiScale, greaterThan(before), reason: '拖动滑块应即时生效');

@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 
@@ -174,14 +176,8 @@ class _JlbScannerPageState extends State<JlbScannerPage>
   void _showUnrecognizedResultSheet(String content) {
     setState(() => _isProcessing = true);
 
-    showModalBottomSheet(
+    showCampusSheet(
       context: context,
-      isDismissible: true,
-      enableDrag: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (bottomSheetContext) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -219,7 +215,7 @@ class _JlbScannerPageState extends State<JlbScannerPage>
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: AdaptiveOutlinedButton(
                       onPressed: () {
                         Navigator.of(bottomSheetContext).pop();
                       },
@@ -228,7 +224,7 @@ class _JlbScannerPageState extends State<JlbScannerPage>
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton(
+                    child: AdaptivePrimaryButton(
                       onPressed: () {
                         Navigator.of(bottomSheetContext).pop();
                         Navigator.of(context).pop(content.trim());
@@ -260,12 +256,7 @@ class _JlbScannerPageState extends State<JlbScannerPage>
       }
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('剪贴板中无内容'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        campusNotice(context, '剪贴板中无内容');
       }
     }
   }
@@ -276,12 +267,12 @@ class _JlbScannerPageState extends State<JlbScannerPage>
       backgroundColor: Colors.black,
       appBar: AdaptiveTopAppBar(
         title: const Text('扫描近邻宝授权码', style: TextStyle(color: Colors.white)),
-        leading: IconButton(
+        leading: AdaptiveIconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          IconButton(
+          AdaptiveIconButton(
             icon: Icon(
               _isTorchOn ? Icons.flash_on : Icons.flash_off,
               color: Colors.white,
@@ -294,7 +285,7 @@ class _JlbScannerPageState extends State<JlbScannerPage>
               });
             },
           ),
-          IconButton(
+          AdaptiveIconButton(
             icon: const Icon(Icons.paste_rounded, color: Colors.white),
             tooltip: '从剪贴板粘贴',
             onPressed: _manualPaste,
@@ -333,9 +324,9 @@ class _JlbScannerPageState extends State<JlbScannerPage>
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 16),
-                      FilledButton.icon(
+                      AdaptivePrimaryButton(
                         icon: const Icon(Icons.paste),
-                        label: const Text('使用剪贴板导入凭据'),
+                        child: const Text('使用剪贴板导入凭据'),
                         onPressed: _manualPaste,
                       ),
                     ],
@@ -373,17 +364,9 @@ class _JlbScannerPageState extends State<JlbScannerPage>
                   ),
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white54),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                  ),
+                AdaptiveOutlinedButton(
                   icon: const Icon(Icons.content_paste_go, size: 18),
-                  label: const Text('剪贴板快速导入凭证'),
+                  child: const Text('剪贴板快速导入凭证'),
                   onPressed: _manualPaste,
                 ),
               ],

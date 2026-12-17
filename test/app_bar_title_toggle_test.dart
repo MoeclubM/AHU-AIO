@@ -9,6 +9,8 @@ import 'package:ahu_aio/jwapp/mainpage/mainpage_view.dart';
 import 'package:ahu_aio/jw/home/jw_main_tabs.dart';
 import 'package:ahu_aio/finance/home/finance_main_tabs.dart';
 
+import 'support/campus_test_host.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -52,9 +54,7 @@ void main() {
         final tm = ThemeManager();
         await tm.setShowAppBarTitle(false);
 
-        await tester.pumpWidget(
-          MaterialApp(home: AppSettingsScreen(onSwitchTab: (_) {})),
-        );
+        await tester.pumpWidget(host(AppSettingsScreen(onSwitchTab: (_) {})));
 
         await tester.pump();
 

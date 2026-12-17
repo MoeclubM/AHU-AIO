@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../adaptive_ui.dart';
 import '../../auth/unified_login_page.dart';
 import '../../globals.dart' as globals;
@@ -7,7 +8,8 @@ import '../../miuix/adaptive_top_app_bar.dart';
 import '../../theme_manager.dart';
 import '../api/getuserinfo_extended.dart';
 import '../api/unauthorized_exception.dart';
-import '../login/login_service.dart';
+import '../../auth/session_recovery.dart';
+import '../api/sendrequest.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -47,47 +49,22 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<Map<String, dynamic>?> _loadUserInfo() async {
     final prefs = await SharedPreferences.getInstance();
-    final String? idToken = prefs.getString('idToken');
-
-    if (idToken == null) {
-      throw UnauthorizedException();
+    var token = prefs.getString('idToken');
+    if (token == null || token.isEmpty) {
+      if (!await restoreMicroLogin()) throw UnauthorizedException();
+      token = globals.idToken;
     }
-
+    if (token == null) throw UnauthorizedException();
     try {
-      return await UserInfoExtendedApi.getUserInfo(idToken);
+      return await UserInfoExtendedApi.getUserInfo(token);
     } catch (e) {
-      if (e.toString().contains('Unauthorized')) {
-        return await _tryRelogin(prefs);
-      }
+      if (e.toString().contains('Unauthorized')) throw UnauthorizedException();
       rethrow;
     }
   }
 
-  /// 尝试用保存的账号密码重新登录，成功则重试 getUserInfo，失败抛出 UnauthorizedException
-  Future<Map<String, dynamic>?> _tryRelogin(SharedPreferences prefs) async {
-    final username = prefs.getString('username');
-    final password = prefs.getString('password');
-
-    if (username == null || password == null) {
-      throw UnauthorizedException();
-    }
-
-    try {
-      final newToken = await LoginService.login(
-        username: username,
-        password: password,
-      );
-      if (newToken == null) throw UnauthorizedException();
-
-      globals.idToken = newToken;
-      await prefs.setString('idToken', newToken);
-      return await UserInfoExtendedApi.getUserInfo(newToken);
-    } catch (_) {
-      throw UnauthorizedException();
-    }
-  }
-
   Future<void> _logout(BuildContext context) async {
+    await SessionRecovery.micro.pause();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('idToken');
     globals.idToken = null;
@@ -115,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(),
+                  CampusProgress(),
                   SizedBox(height: 16),
                   Text('加载用户信息中...'),
                 ],
@@ -125,11 +102,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
           if (snapshot.hasError || snapshot.data == null) {
             final isAuthError = snapshot.error is UnauthorizedException;
-            if (isAuthError) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _showSessionExpiredDialog();
-              });
-            }
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -139,7 +111,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     size: 48,
                   ),
                   const SizedBox(height: 16),
-                  Text(isAuthError ? '登录已过期' : '无法获取用户信息'),
+                  Text(isAuthError ? '微教务登录已过期，请检查保存的密码' : '无法获取用户信息'),
                 ],
               ),
             );
@@ -166,43 +138,31 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildThemeModeSelector(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AdaptiveCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('主题模式', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
-            RadioListTile<ColorMode>(
-              title: const Text('跟随系统'),
-              value: ColorMode.system,
-              groupValue: _currentColorMode,
-              onChanged: (value) => _setColorMode(value!),
-            ),
-            RadioListTile<ColorMode>(
-              title: const Text('浅色模式'),
-              value: ColorMode.light,
-              groupValue: _currentColorMode,
-              onChanged: (value) => _setColorMode(value!),
-            ),
-            RadioListTile<ColorMode>(
-              title: const Text('深色模式'),
-              value: ColorMode.dark,
-              groupValue: _currentColorMode,
-              onChanged: (value) => _setColorMode(value!),
-            ),
-            RadioListTile<ColorMode>(
-              title: const Text('AMOLED 纯黑'),
-              value: ColorMode.amoled,
-              groupValue: _currentColorMode,
-              onChanged: (value) => _setColorMode(value!),
-            ),
-          ],
+    const choices = [
+      AdaptiveChoice(value: ColorMode.system, label: '跟随系统'),
+      AdaptiveChoice(value: ColorMode.light, label: '浅色模式'),
+      AdaptiveChoice(value: ColorMode.dark, label: '深色模式'),
+      AdaptiveChoice(value: ColorMode.amoled, label: 'AMOLED 纯黑'),
+      AdaptiveChoice(value: ColorMode.monet, label: '动态壁纸取色'),
+    ];
+    return AdaptiveSettingsGroup(
+      children: [
+        AdaptiveSettingsTile(
+          title: '主题模式',
+          summary: choices
+              .firstWhere((item) => item.value == _currentColorMode)
+              .label,
+          onTap: () async {
+            final mode = await showAdaptiveChoiceDialog<ColorMode>(
+              context: context,
+              title: '主题模式',
+              current: _currentColorMode,
+              options: choices,
+            );
+            if (mounted && mode != null) _setColorMode(mode);
+          },
         ),
-      ),
+      ],
     );
   }
 
@@ -217,17 +177,17 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             Text('个人信息', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
-            ListTile(
+            CampusRow(
               title: const Text('姓名'),
               subtitle: Text(userInfo['user']['nameZh'] ?? '未知'),
               contentPadding: EdgeInsets.zero,
             ),
-            ListTile(
+            CampusRow(
               title: const Text('学号'),
               subtitle: Text(userInfo['account'] ?? '未知'),
               contentPadding: EdgeInsets.zero,
             ),
-            ListTile(
+            CampusRow(
               title: const Text('性别'),
               subtitle: Text(userInfo['gender']['nameZh'] ?? '未知'),
               contentPadding: EdgeInsets.zero,
@@ -235,29 +195,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
-    );
-  }
-
-  void _showSessionExpiredDialog() {
-    showAdaptiveAppDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AdaptiveAlertDialog(
-          title: const Text('登录已过期'),
-          content: const Text('重新登录失败，请手动登录。'),
-          actions: [
-            AdaptiveDangerButton(
-              minimumSize: const Size(100, 38),
-              onPressed: () {
-                Navigator.of(context).pop();
-                _logout(this.context);
-              },
-              child: const Text('退出登录'),
-            ),
-          ],
-        );
-      },
     );
   }
 

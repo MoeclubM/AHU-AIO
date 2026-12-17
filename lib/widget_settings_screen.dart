@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'theme_manager.dart';
 import 'adaptive_ui.dart';
 
@@ -108,68 +109,50 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   void _showRechargeStyleSheet(BuildContext context, bool currentIsList) {
     final scheme = Theme.of(context).colorScheme;
 
-    showModalBottomSheet(
+    showCampusSheet(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (ctx) {
-        final bottomPadding = MediaQuery.of(ctx).viewPadding.bottom;
-
-        return Material(
-          color: Theme.of(ctx).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + bottomPadding),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: scheme.outline.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '充值缴费显示样式',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '充值缴费显示样式',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildStyleOption(
-                    ctx: ctx,
-                    title: '网格大方块',
-                    subtitle: '双列大卡片，大图标大色块',
-                    icon: Icons.grid_view_rounded,
-                    isSelected: !currentIsList,
-                    onTap: () {
-                      FinanceRechargePage.setViewMode(false);
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  _buildStyleOption(
-                    ctx: ctx,
-                    title: '列表 (左图标右文字)',
-                    subtitle: '单列水平排列，左侧图标右侧名称',
-                    icon: Icons.view_list_rounded,
-                    isSelected: currentIsList,
-                    onTap: () {
-                      FinanceRechargePage.setViewMode(true);
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+                _buildStyleOption(
+                  ctx: ctx,
+                  title: '网格大方块',
+                  subtitle: '双列大卡片，大图标大色块',
+                  icon: Icons.grid_view_rounded,
+                  isSelected: !currentIsList,
+                  onTap: () {
+                    FinanceRechargePage.setViewMode(false);
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const SizedBox(height: 8),
+                _buildStyleOption(
+                  ctx: ctx,
+                  title: '列表 (左图标右文字)',
+                  subtitle: '单列水平排列，左侧图标右侧名称',
+                  icon: Icons.view_list_rounded,
+                  isSelected: currentIsList,
+                  onTap: () {
+                    FinanceRechargePage.setViewMode(true);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ],
             ),
           ),
         );
@@ -187,7 +170,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   }) {
     final scheme = Theme.of(ctx).colorScheme;
 
-    return InkWell(
+    return CampusTap(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
@@ -206,7 +189,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
         ),
         child: Row(
           children: [
-            CircleAvatar(
+            CampusAvatar(
               radius: 20,
               backgroundColor: isSelected
                   ? scheme.primary.withOpacity(0.18)

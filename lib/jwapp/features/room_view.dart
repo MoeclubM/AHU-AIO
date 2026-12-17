@@ -64,10 +64,6 @@ class _RoomPageState extends State<RoomPage>
   String get _dateKey => DateFormat('yyyy-MM-dd').format(_date);
 
   Future<void> _bootstrap() async {
-    if (globals.idToken == null || globals.idToken!.isEmpty) {
-      setState(() => _error = '尚未登录教务，请先登录后再查询空闲教室');
-      return;
-    }
     setState(() {
       _isLoadingMeta = true;
       _error = null;
@@ -84,7 +80,7 @@ class _RoomPageState extends State<RoomPage>
   }
 
   Future<void> _loadSemester() async {
-    final token = globals.idToken!;
+    final token = globals.idToken ?? '';
     try {
       final data = await RoomApi.getCurrentSemester(token);
       final dynamic inner = data['data'];
@@ -104,7 +100,7 @@ class _RoomPageState extends State<RoomPage>
   }
 
   Future<void> _loadUnits() async {
-    final list = await RoomApi.getCourseUnits(globals.idToken!);
+    final list = await RoomApi.getCourseUnits(globals.idToken ?? '');
     final units =
         list
             .map(
@@ -121,7 +117,7 @@ class _RoomPageState extends State<RoomPage>
   }
 
   Future<void> _loadCampuses() async {
-    final list = await RoomApi.getCampuses(globals.idToken!);
+    final list = await RoomApi.getCampuses(globals.idToken ?? '');
     final campuses = list
         .map((e) => CampusModel.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
@@ -137,7 +133,7 @@ class _RoomPageState extends State<RoomPage>
 
   Future<void> _loadBuildings(String campusId) async {
     final list = await RoomApi.getBuildings(
-      globals.idToken!,
+      globals.idToken ?? '',
       campusAssoc: campusId,
     );
     final buildings = list
@@ -153,10 +149,6 @@ class _RoomPageState extends State<RoomPage>
   }
 
   Future<void> _searchRooms() async {
-    if (globals.idToken == null || globals.idToken!.isEmpty) {
-      setState(() => _error = '尚未登录教务');
-      return;
-    }
     setState(() {
       _isLoading = true;
       _error = null;
@@ -165,7 +157,7 @@ class _RoomPageState extends State<RoomPage>
       if (_units.isEmpty) await _loadUnits();
       // 服务端 buildingId 无效：分页拉当日教室，再客户端过滤。
       final raw = await RoomApi.fetchRoomsPaged(
-        globals.idToken!,
+        globals.idToken ?? '',
         date: _dateKey,
         pageSize: 500,
       );
@@ -222,7 +214,7 @@ class _RoomPageState extends State<RoomPage>
   }
 
   Future<void> _pickDate() async {
-    final DateTime? picked = await showDatePicker(
+    final DateTime? picked = await showCampusDatePicker(
       context: context,
       initialDate: _date,
       firstDate: DateTime(DateTime.now().year - 1),
@@ -255,7 +247,7 @@ class _RoomPageState extends State<RoomPage>
           _buildFilterSection(),
           Expanded(
             child: _isLoading || _isLoadingMeta
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CampusProgress())
                 : _error != null
                 ? _buildErrorWidget()
                 : _buildRoomsList(),
@@ -367,7 +359,7 @@ class _RoomPageState extends State<RoomPage>
               const Text('日期', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(width: 8),
               Expanded(
-                child: InkWell(
+                child: CampusTap(
                   borderRadius: BorderRadius.circular(8),
                   onTap: _pickDate,
                   child: Container(
@@ -722,7 +714,7 @@ class SuperSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return TextField(
+    return CampusInput(
       controller: controller,
       textInputAction: TextInputAction.search,
       onChanged: onChanged,
@@ -734,7 +726,7 @@ class SuperSearchField extends StatelessWidget {
           valueListenable: controller,
           builder: (context, value, _) {
             if (value.text.isEmpty) return const SizedBox.shrink();
-            return IconButton(
+            return AdaptiveIconButton(
               icon: const Icon(Icons.close_rounded),
               tooltip: '清空',
               onPressed: () {

@@ -527,9 +527,8 @@ class _RenderLiquidGlassShaderSync extends RenderProxyBox {
         ..getUniformVec2('u_origin').set(topLeft.dx * dpr, topLeft.dy * dpr)
         ..getUniformVec2('u_region_size').set(spanX * dpr, spanY * dpr)
         ..getUniformFloat('u_dpr').set(dpr * visualScale)
-        ..getUniformVec4(
-          'u_radius',
-        ).set(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
+        ..getUniformVec4('u_radius')
+            .set(cornerRadius, cornerRadius, cornerRadius, cornerRadius)
         ..getUniformFloat('u_refraction_height').set(refractionHeight)
         ..getUniformFloat('u_refraction_amount').set(refractionAmount)
         ..getUniformFloat('u_depth_effect').set(depthEffect)
@@ -653,12 +652,11 @@ Future<ui.FragmentProgram> loadLiquidGlassRefractionProgram() {
     return Future<ui.FragmentProgram>.value(_gRefractionProgram);
   }
   return _gRefractionLoading ??=
-      ui.FragmentProgram.fromAsset('shaders/liquid_glass_refraction.frag').then(
-        (program) {
-          _gRefractionProgram = program;
-          return program;
-        },
-      );
+      ui.FragmentProgram.fromAsset('shaders/liquid_glass_refraction.frag')
+          .then((program) {
+            _gRefractionProgram = program;
+            return program;
+          });
 }
 
 /// 边缘高光着色器；尚未加载完成时为 null（此时不画高光）。

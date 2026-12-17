@@ -60,10 +60,10 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
   }
 
   Future<void> _showAuthCode(Map<String, dynamic> card) async {
-    showDialog<void>(
+    showAdaptiveAppDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => const Center(child: CampusProgress()),
     );
     try {
       final resp = await _client.generateBarcode(
@@ -77,9 +77,7 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
       if (!mounted) return;
       Navigator.pop(context);
       if (codes.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(resp['msg']?.toString() ?? '身份码接口未返回码值')),
-        );
+        campusNotice(context, resp['msg']?.toString() ?? '身份码接口未返回码值');
         return;
       }
       final code = codes.first.toString();
@@ -119,9 +117,7 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
     } catch (e) {
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      campusNotice(context, e.toString());
     }
   }
 
@@ -130,10 +126,10 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
     return Scaffold(
       appBar: widget.embed ? null : AdaptiveTopAppBar(title: const Text('电子卡')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildError()
-          : RefreshIndicator(
+          : CampusRefresh(
               onRefresh: () async {
                 _cards = [];
                 await _loadCards();
@@ -181,9 +177,14 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: Colors.blue.shade50,
-                  child: Icon(Icons.credit_card, color: Colors.blue.shade700),
+                CampusAvatar(
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer,
+                  child: Icon(
+                    Icons.credit_card,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -202,7 +203,9 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
                       const SizedBox(height: 2),
                       Text(
                         card['account']?.toString() ?? '-',
-                        style: TextStyle(color: Colors.grey.shade600),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -216,7 +219,7 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
                 ),
               ],
             ),
-            const Divider(height: 24),
+            const CampusDivider(height: 24),
             _infoRow('卡号', card['cardno'] ?? card['sno']),
             _infoRow('有效期', card['expdate']),
             _infoRow('状态', _cardStatus(card)),
@@ -243,7 +246,12 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
         children: [
           SizedBox(
             width: 64,
-            child: Text(label, style: TextStyle(color: Colors.grey.shade600)),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
           Expanded(child: Text(value?.toString() ?? '-')),
         ],

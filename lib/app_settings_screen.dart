@@ -1,5 +1,8 @@
+import 'auth/session_recovery.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'globals.dart' as globals;
 import 'adaptive_ui.dart';
 import 'theme_manager.dart';
@@ -105,6 +108,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   void _globalLogout() async {
+    await SessionRecovery.pauseAll();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('username');
     await prefs.remove('password');
@@ -235,7 +239,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CampusProgress(strokeWidth: 2),
                     )
                   : chevron,
               onTap: _checkingUpdate ? null : () => _checkUpdate(),

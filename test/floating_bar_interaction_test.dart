@@ -524,9 +524,9 @@ class _Probe {
   /// 读取渲染结果（`toImage` 依赖真实异步，必须放在 `runAsync` 里）。
   Future<_Pixels> capture() async {
     final _Pixels? result = await tester.runAsync(() async {
-      final RenderRepaintBoundary boundary =
-          tester.renderObject(find.byKey(const ValueKey('probe')))
-              as RenderRepaintBoundary;
+      final RenderRepaintBoundary boundary = tester.renderObject(
+        find.byKey(const ValueKey('probe')),
+      ) as RenderRepaintBoundary;
       final ui.Image image = await boundary.toImage();
       final ByteData data = (await image.toByteData(
         format: ui.ImageByteFormat.rawRgba,

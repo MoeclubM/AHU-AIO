@@ -1680,16 +1680,15 @@ class _MiuixInsetBorderPainter extends CustomPainter {
     const double stroke = 1;
     const double inset = stroke / 2;
     final Path path =
-        MiuixSquircleBorder(
-          cornerRadius: math.max(0, radius - inset),
-        ).getOuterPath(
-          Rect.fromLTWH(
-            inset,
-            inset,
-            size.width - stroke,
-            size.height - stroke,
-          ),
-        );
+        MiuixSquircleBorder(cornerRadius: math.max(0, radius - inset))
+            .getOuterPath(
+              Rect.fromLTWH(
+                inset,
+                inset,
+                size.width - stroke,
+                size.height - stroke,
+              ),
+            );
     canvas.drawPath(
       path,
       Paint()

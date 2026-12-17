@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../api/getuserinfo_extended.dart';
 import '../models/schedule_model.dart';
 import '../../globals.dart' as globals;
@@ -9,7 +10,7 @@ class DataService {
   static Future<List<ScheduleModel>> getSchedules(String? date) async {
     try {
       final data = await UserInfoExtendedApi.getSchedules(
-        globals.idToken!,
+        globals.idToken ?? '',
         date: date,
       );
       return _parseScheduleData(data);

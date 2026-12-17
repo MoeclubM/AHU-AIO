@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
+
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
 import '../../adaptive_dropdown.dart';
@@ -199,7 +201,7 @@ class _ClassroomSchedulePageState extends State<ClassroomSchedulePage> {
           // 教室列表
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CampusProgress())
                 : _error != null
                 ? _buildErrorWidget()
                 : _buildClassroomList(),
@@ -236,7 +238,7 @@ class _ClassroomSchedulePageState extends State<ClassroomSchedulePage> {
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 12),
-      child: ListTile(
+      child: CampusRow(
         contentPadding: const EdgeInsets.all(16),
         leading: Container(
           width: 48,
@@ -468,7 +470,7 @@ class _ClassroomScheduleDetailPageState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AdaptiveTopAppBar(title: Text('${widget.roomName} - 课表')),
-      body: RefreshIndicator(
+      body: CampusRefresh(
         onRefresh: _loadScheduleData,
         child: Column(
           children: [
@@ -517,7 +519,7 @@ class _ClassroomScheduleDetailPageState
             // 课表内容
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: CampusProgress())
                   : _error != null
                   ? _buildErrorWidget()
                   : _buildScheduleGrid(),

@@ -9,9 +9,13 @@
 library;
 
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import 'adaptive_ui.dart' show isMiuixUi;
+import 'adaptive_ui.dart' show isMiuixUi, isPrismUi;
+
+import 'package:prism_ui/prism_ui.dart' as prism;
+
 import 'miuix/miuix_components.dart';
 
 /// 下拉选项。
@@ -164,6 +168,22 @@ class _AdaptiveDropdownState<T> extends State<AdaptiveDropdown<T>> {
       child: content,
     );
 
+    if (isPrismUi()) {
+      if (!_enabled) return trigger;
+      return prism.PopupAnchor(
+        targetBuilder: (open) => prism.PressRegion(onTap: open, child: trigger),
+        popupBuilder: (_) => prism.PopupMenu(
+          items: [
+            for (final item in widget.items)
+              prism.PopupMenuItem(
+                label: item.label,
+                checked: item.value == widget.value,
+                onPressed: () => widget.onChanged!(item.value),
+              ),
+          ],
+        ),
+      );
+    }
     if (miuix) {
       if (!_enabled) return trigger;
       return MiuixNoRipple(onTap: _openMiuixMenu, child: trigger);
@@ -443,9 +463,8 @@ class _MiuixMenuCard<T> extends StatelessWidget {
                     selected: item.value == selectedValue,
                     labelStyle: item.labelStyle,
                     onTap: () {
-                      Navigator.of(
-                        context,
-                      ).pop(_MiuixDropdownResult(item.value));
+                      Navigator.of(context)
+                          .pop(_MiuixDropdownResult(item.value));
                     },
                   ),
               ],
@@ -558,6 +577,26 @@ class AdaptiveDropdownFormField<T> extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final String? label = decoration?.labelText;
 
+    if (isPrismUi()) {
+      return prism.Card(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (label != null)
+              Text(label, style: prism.AppTextStyle.footnote.of(context)),
+            AdaptiveDropdown<T>(
+              value: value,
+              items: items,
+              onChanged: onChanged,
+              hint: hint,
+              isExpanded: true,
+              enabled: enabled,
+            ),
+          ],
+        ),
+      );
+    }
     if (!isMiuixUi()) {
       return InputDecorator(
         decoration: decoration ?? const InputDecoration(),

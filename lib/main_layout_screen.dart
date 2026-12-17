@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+
 import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'globals.dart' as globals;
 import 'jwapp/mainpage/mainpage_view.dart';
+import 'jwapp/api/sendrequest.dart';
 import 'jw/home/jw_main_tabs.dart';
 import 'finance/api/synjones_client.dart';
 import 'finance/home/finance_main_tabs.dart';
@@ -12,6 +16,8 @@ import 'auth/cas_auth_cache.dart';
 import 'miuix/miuix_floating_bar.dart';
 import 'miuix/miuix_theme.dart';
 import 'theme_manager.dart';
+import 'design/campus_navigation.dart';
+import 'adaptive_ui.dart';
 import 'update/github_update_service.dart';
 import 'update/update_dialog.dart';
 import 'update/top_update_banner.dart';
@@ -135,6 +141,12 @@ class MainLayoutScreen extends StatefulWidget {
 
 class _MainLayoutScreenState extends State<MainLayoutScreen>
     with TickerProviderStateMixin {
+  final _pagesKey = GlobalKey();
+
+  void _refreshAppearance() {
+    if (mounted) setState(() {});
+  }
+
   bool _isInitializing = true;
   int _currentBottomIndex = 0;
   final SynjonesClient _synjonesClient = SynjonesClient();
@@ -150,7 +162,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
   /// 二级标签的 PageController 列表（索引即一级标签序号）。
   late final List<PageController> _subPageControllers;
 
-  /// MD3 模式下贴底 TabBar 使用的控制器（与二级 PageController 双向同步）。
+  /// 二级导航使用的控制器（与二级 PageController 双向同步）。
   late final List<TabController> _subTabControllers;
 
   late AnimationController _subTabAnimController;
@@ -158,6 +170,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
   @override
   void initState() {
     super.initState();
+    ThemeManager().addListener(_refreshAppearance);
     _pageController = PageController(initialPage: 0, keepPage: false);
     _pageController.addListener(() {
       if (_pageController.hasClients) {
@@ -247,6 +260,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
 
   @override
   void dispose() {
+    ThemeManager().removeListener(_refreshAppearance);
     _route?.secondaryAnimation?.removeListener(_onRouteAnimation);
     _updateCheckTimer?.cancel();
     _updateService.dispose();
@@ -275,7 +289,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
       0,
       tabController.length - 1,
     );
-    if (tabController.index != index) {
+    if (!tabController.indexIsChanging && tabController.index != index) {
       tabController.index = index;
       // 贴底模式下的 MiuixTabRow 由父级重建驱动选中态。
       if (mounted) setState(() {});
@@ -359,11 +373,17 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
     final prefs = await SharedPreferences.getInstance();
     await ScheduleCacheBootstrap.preload();
     final cachedIdToken = prefs.getString('idToken');
-    if (cachedIdToken != null) {
-      globals.idToken = cachedIdToken;
-    }
+    globals.idToken =
+        cachedIdToken?.isNotEmpty == true &&
+            prefs.getBool('signed_out_jwapp') != true
+        ? cachedIdToken
+        : null;
     globals.username = prefs.getString('username');
-    globals.jwLoggedIn = await CasAuthCache.isLoggedIn();
+    globals.jwLoggedIn = await CasAuthCache.hasAcademicLogin();
+    if (globals.idToken == null &&
+        (globals.jwLoggedIn || _synjonesClient.loggedIn)) {
+      await restoreMicroLogin();
+    }
     globals.jwStudentNo = prefs.getString('jwStudentNo');
     if (mounted) {
       _resetToHomeTab();
@@ -387,7 +407,14 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
       _currentBottomIndex = index;
     });
 
-    if (reduceMotion) {
+    if (reduceMotion ||
+        (ThemeManager().isMaterial3 &&
+            (index -
+                        (_pageController.hasClients
+                            ? _pageController.page?.round() ?? index
+                            : index))
+                    .abs() >
+                1)) {
       _subTabAnimController.value = (index >= 0 && index <= 2) ? 1.0 : 0.0;
       if (_pageController.hasClients) {
         _pageController.jumpToPage(index);
@@ -410,6 +437,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
 
   Widget _buildPageView() {
     return PageView(
+      key: _pagesKey,
       physics: const NeverScrollableScrollPhysics(
         parent: BouncingScrollPhysics(),
       ),
@@ -428,14 +456,17 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
       },
       children: [
         MainPage(
+          sectionTabs: _sectionTabs(0),
           isActive: _currentBottomIndex == 0,
           pageController: _microPageController,
         ),
         JwMainTabs(
+          sectionTabs: _sectionTabs(1),
           isActive: _currentBottomIndex == 1,
           pageController: _jwPageController,
         ),
         FinanceMainTabs(
+          sectionTabs: _sectionTabs(2),
           isActive: _currentBottomIndex == 2,
           pageController: _financePageController,
         ),
@@ -462,9 +493,10 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
               builder: (context, child) {
                 final reduceMotion =
                     MediaQuery.disableAnimationsOf(context) ||
-                    View.of(
-                      context,
-                    ).platformDispatcher.accessibilityFeatures.reduceMotion;
+                    View.of(context)
+                        .platformDispatcher
+                        .accessibilityFeatures
+                        .reduceMotion;
                 final double currentPage = _pagePercentNotifier.value;
                 final int section = currentPage.round().clamp(0, 3);
                 final double gestureVisibility = reduceMotion
@@ -514,61 +546,13 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
     );
   }
 
-  /// MD3 模式：标准贴底 NavigationBar + 标准 TabBar，无悬浮、无模糊、无阴影自定义。
-  Widget _buildMaterial3() {
-    final int section = _currentBottomIndex.clamp(0, 3);
-    final bool showSubTabs = section <= 2;
-    final List<MiuixFloatingBarItemData> subTabs = _subTabsOf(section);
-
-    return Scaffold(
-      body: _buildPageView(),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 二级标签用 M3 的次级标签栏（`TabBar.secondary`）：颜色、指示器
-          // 与高度全部取 TabBarTheme 默认值，不再手写 surface 容器。
-          if (showSubTabs)
-            TabBar.secondary(
-              controller: _subTabControllers[section],
-              tabs: [for (final tab in subTabs) Tab(text: tab.label)],
-              onTap: (index) {
-                final controller = _subPageControllers[section];
-                if (!controller.hasClients) return;
-                controller.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOut,
-                );
-              },
-            ),
-          NavigationBar(
-            selectedIndex: section,
-            onDestinationSelected: _handleTabSwitch,
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.bolt_outlined),
-                selectedIcon: Icon(Icons.bolt),
-                label: '微教务',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.school_outlined),
-                selectedIcon: Icon(Icons.school),
-                label: '安大教务',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.credit_card_outlined),
-                selectedIcon: Icon(Icons.credit_card),
-                label: '一卡通',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: '设置',
-              ),
-            ],
-          ),
-        ],
-      ),
+  PreferredSizeWidget? _sectionTabs(int section) {
+    if (ThemeManager().isMiuix) return null;
+    return AdaptiveTabBar(
+      secondary: true,
+      controller: _subTabControllers[section],
+      tabs: [for (final tab in _subTabsOf(section)) Tab(text: tab.label)],
+      onTap: (i) => _selectSubTab(section, i),
     );
   }
 
@@ -619,7 +603,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
   @override
   Widget build(BuildContext context) {
     if (_isInitializing) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: CampusProgress()));
     }
 
     final bool isLoggedIn =
@@ -637,7 +621,14 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
     }
 
     final tm = ThemeManager();
-    if (tm.isMaterial3) return _buildMaterial3();
+    if (!tm.isMiuix) {
+      return CampusNavigation(
+        mode: tm.uiMode,
+        selected: _currentBottomIndex,
+        onSelected: _handleTabSwitch,
+        child: _buildPageView(),
+      );
+    }
     // 「悬浮底栏」开关决定用悬浮玻璃胶囊还是官方贴底栏。
     return tm.enableBottomBarTransparent ? _buildMiuix() : _buildMiuixDocked();
   }

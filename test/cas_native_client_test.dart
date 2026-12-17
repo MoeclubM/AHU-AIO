@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cookie_jar/cookie_jar.dart';
@@ -42,11 +43,14 @@ void main() {
         final cookiesBefore = await cookieJar.loadForRequest(casUri);
         expect(cookiesBefore.any((c) => c.name == 'CASTGC'), isTrue);
 
-        final client = CasNativeClient(cookieJar: cookieJar);
+        final dio = Dio()
+          ..httpClientAdapter = MockHttpClientAdapter(
+            (options) async => ResponseBody.fromString('offline fixture', 503),
+          );
+        final client = CasNativeClient(cookieJar: cookieJar, dio: dio);
 
-        // Calling login with credentials should clear the CAS cookies and attempt real login,
-        // NOT short-circuit with cached session.
-        expect(
+        // Exercise the real login flow without contacting the university.
+        await expectLater(
           () async => await client.login(
             loginUri: casUri,
             username: 'test_user',
@@ -122,14 +126,58 @@ void main() {
       },
     );
 
-    test('login succeeds when password is correct and follows redirects', () async {
-      final dio = Dio();
-      final cookieJar = CookieJar();
+    test('静默登录遇到设备验证时停止，不绑定设备或提交登录', () async {
+      final calls = <String>[];
+      final dio = Dio(BaseOptions(baseUrl: 'https://one.ahu.edu.cn'))
+        ..httpClientAdapter = MockHttpClientAdapter((options) async {
+          calls.add(options.uri.path);
+          if (options.method == 'GET') {
+            return ResponseBody.fromString(
+              '<input name="lt" value="fixture" /><input name="execution" value="e1" />',
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['text/html'],
+              },
+            );
+          }
+          return ResponseBody.fromString(
+            '{"info":"unbind"}',
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['application/json'],
+            },
+          );
+        });
+      final client = CasNativeClient(dio: dio);
+      await expectLater(
+        client.login(
+          loginUri: Uri.parse('https://one.ahu.edu.cn/cas/login'),
+          username: 'fixture',
+          password: 'fixture',
+          trustDevice: false,
+          allowDeviceBinding: false,
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'reason',
+            contains('设备验证'),
+          ),
+        ),
+      );
+      expect(calls, ['/cas/login', '/cas/device']);
+    });
 
-      dio.httpClientAdapter = MockHttpClientAdapter((options) async {
-        final uri = options.uri;
-        if (options.method == 'GET' && uri.path == '/cas/login') {
-          const html = '''
+    test(
+      'login succeeds when password is correct and follows redirects',
+      () async {
+        final dio = Dio();
+        final cookieJar = CookieJar();
+
+        dio.httpClientAdapter = MockHttpClientAdapter((options) async {
+          final uri = options.uri;
+          if (options.method == 'GET' && uri.path == '/cas/login') {
+            const html = '''
             <html>
               <body>
                 <input type="hidden" name="lt" value="LT-mock-123456" />
@@ -137,62 +185,63 @@ void main() {
               </body>
             </html>
           ''';
-          return ResponseBody.fromString(
-            html,
-            200,
-            headers: {
-              Headers.contentTypeHeader: ['text/html; charset=utf-8'],
-            },
-          );
-        } else if (options.method == 'POST' && uri.path == '/cas/device') {
-          return ResponseBody.fromString(
-            jsonEncode({'info': 'ok'}),
-            200,
-            headers: {
-              Headers.contentTypeHeader: ['application/json'],
-            },
-          );
-        } else if (options.method == 'POST' && uri.path == '/cas/login') {
-          // Return redirect to service with ticket
-          return ResponseBody.fromString(
-            '',
-            302,
-            headers: {
-              'location': [
-                'https://jw.ahu.edu.cn/student/sso/login?ticket=ST-mock-ticket-123',
-              ],
-            },
-          );
-        } else if (options.method == 'GET' && uri.host == 'jw.ahu.edu.cn') {
-          return ResponseBody.fromString(
-            '<html>Welcome</html>',
-            200,
-            headers: {
-              Headers.contentTypeHeader: ['text/html; charset=utf-8'],
-            },
-          );
-        }
-        return ResponseBody.fromString('Not found', 404);
-      });
+            return ResponseBody.fromString(
+              html,
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+              },
+            );
+          } else if (options.method == 'POST' && uri.path == '/cas/device') {
+            return ResponseBody.fromString(
+              jsonEncode({'info': 'ok'}),
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['application/json'],
+              },
+            );
+          } else if (options.method == 'POST' && uri.path == '/cas/login') {
+            // Return redirect to service with ticket
+            return ResponseBody.fromString(
+              '',
+              302,
+              headers: {
+                'location': [
+                  'https://jw.ahu.edu.cn/student/sso/login?ticket=ST-mock-ticket-123',
+                ],
+              },
+            );
+          } else if (options.method == 'GET' && uri.host == 'jw.ahu.edu.cn') {
+            return ResponseBody.fromString(
+              '<html>Welcome</html>',
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+              },
+            );
+          }
+          return ResponseBody.fromString('Not found', 404);
+        });
 
-      final client = CasNativeClient(cookieJar: cookieJar, dio: dio);
+        final client = CasNativeClient(cookieJar: cookieJar, dio: dio);
 
-      final result = await client.login(
-        loginUri: Uri.parse(
-          'https://one.ahu.edu.cn/cas/login?service=https%3A%2F%2Fjw.ahu.edu.cn%2Fstudent%2Fsso%2Flogin',
-        ),
-        username: '20230001',
-        password: 'correct_password',
-        trustDevice: true,
-      );
+        final result = await client.login(
+          loginUri: Uri.parse(
+            'https://one.ahu.edu.cn/cas/login?service=https%3A%2F%2Fjw.ahu.edu.cn%2Fstudent%2Fsso%2Flogin',
+          ),
+          username: '20230001',
+          password: 'correct_password',
+          trustDevice: true,
+        );
 
-      expect(result.finalUri.host, 'jw.ahu.edu.cn');
-      expect(
-        result.observedUris.any(
-          (u) => u.queryParameters['ticket'] == 'ST-mock-ticket-123',
-        ),
-        isTrue,
-      );
-    });
+        expect(result.finalUri.host, 'jw.ahu.edu.cn');
+        expect(
+          result.observedUris.any(
+            (u) => u.queryParameters['ticket'] == 'ST-mock-ticket-123',
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }

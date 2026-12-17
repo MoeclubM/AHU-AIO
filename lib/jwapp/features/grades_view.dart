@@ -1,5 +1,6 @@
 // ignore_for_file: unused_field, unused_local_variable
 import 'package:flutter/material.dart';
+
 import '../api/getgrades.dart';
 import '../models/grade_model.dart';
 import '../../globals.dart' as globals;
@@ -42,7 +43,7 @@ class _GradesPageState extends State<GradesPage>
     });
 
     try {
-      final gradesData = await GradeApi.getStudentGrades(globals.idToken!);
+      final gradesData = await GradeApi.getStudentGrades(globals.idToken ?? '');
       if (!mounted) return;
       final grades = gradesData
           .map((data) => GradeModel.fromJson(data))
@@ -103,7 +104,7 @@ class _GradesPageState extends State<GradesPage>
           ? null
           : AdaptiveTopAppBar(title: const Text('成绩查询')),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildErrorWidget()
           : Column(
@@ -232,18 +233,18 @@ class _GradesPageState extends State<GradesPage>
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   semester,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
-              const Divider(height: 1),
+              const CampusDivider(height: 1),
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 itemCount: semesterGrades.length,
-                separatorBuilder: (context, index) => const Divider(height: 16),
+                separatorBuilder: (context, index) =>
+                    const CampusDivider(height: 16),
                 itemBuilder: (context, gradeIndex) {
                   final grade = semesterGrades[gradeIndex];
                   return _buildGradeItem(grade);

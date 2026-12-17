@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../theme_manager.dart';
 import 'miuix_kit.dart';
@@ -37,7 +38,7 @@ class AdaptiveTopAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize {
-    if (_isMaterial3) {
+    if (!ThemeManager().isMiuix) {
       // 不指定高度时是框架默认（含 bottom 的偏好高度）。
       final double height = toolbarHeight ?? kToolbarHeight;
       return Size.fromHeight(height + (bottom?.preferredSize.height ?? 0.0));
@@ -50,8 +51,43 @@ class AdaptiveTopAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ThemeManager().isPrism) {
+      final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
+      final size = MediaQuery.sizeOf(context);
+      return prism.ViewScope(
+        size: size,
+        isMobile: size.width < 600,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height:
+                  (toolbarHeight ?? kToolbarHeight) +
+                  MediaQuery.paddingOf(context).top,
+              child: prism.AppBar(
+                toolbarHeight: toolbarHeight ?? kToolbarHeight,
+                title: title,
+                leading:
+                    leading ??
+                    (canPop
+                        ? prism.IconButton(
+                            onPressed: () => Navigator.maybePop(context),
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                          )
+                        : null),
+                centerTitle: centerTitle ?? true,
+                actions: actions ?? const [],
+              ),
+            ),
+            ?bottom,
+          ],
+        ),
+      );
+    }
     if (_isMaterial3) {
       return AppBar(
+        centerTitle: centerTitle,
+        toolbarHeight: toolbarHeight,
         leading: leading,
         title: title,
         actions: actions,

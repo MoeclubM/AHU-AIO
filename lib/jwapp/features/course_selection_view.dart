@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
@@ -49,7 +50,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
 
   Future<void> _loadSemesters() async {
     final semestersData = await ApiManager.getStudentSemesters(
-      globals.idToken!,
+      globals.idToken ?? '',
     );
     final semesters = semestersData
         .map((data) => SemesterInfo.fromJson(data))
@@ -73,11 +74,11 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
 
     final results = await Future.wait([
       CourseSelectionApi.getAvailableCourses(
-        globals.idToken!,
+        globals.idToken ?? '',
         semesterId: _currentSemester!.semesterId.toString(),
       ),
       CourseSelectionApi.getSelectedCourses(
-        globals.idToken!,
+        globals.idToken ?? '',
         semesterId: _currentSemester!.semesterId.toString(),
       ),
     ]);
@@ -113,7 +114,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
     };
 
     final results = await CourseSelectionApi.searchCourses(
-      globals.idToken!,
+      globals.idToken ?? '',
       searchParams,
     );
 
@@ -133,25 +134,15 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
     };
 
     final result = await CourseSelectionApi.selectCourse(
-      globals.idToken!,
+      globals.idToken ?? '',
       selectionData,
     );
 
     if (result['success'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('选课成功: ${course.courseName}'),
-          backgroundColor: Colors.green,
-        ),
-      );
+      campusNotice(context, '选课成功: ${course.courseName}');
       await _loadCourses(); // 重新加载课程数据
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('选课失败: ${result['message'] ?? '未知错误'}'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      campusNotice(context, '选课失败: ${result['message'] ?? '未知错误'}');
     }
   }
 
@@ -167,25 +158,15 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
     if (confirmed != true) return;
 
     final result = await CourseSelectionApi.dropCourse(
-      globals.idToken!,
+      globals.idToken ?? '',
       course.selectionId!,
     );
 
     if (result['success'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('退选成功: ${course.courseName}'),
-          backgroundColor: Colors.green,
-        ),
-      );
+      campusNotice(context, '退选成功: ${course.courseName}');
       await _loadCourses();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('退选失败: ${result['message'] ?? '未知错误'}'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      campusNotice(context, '退选失败: ${result['message'] ?? '未知错误'}');
     }
   }
 
@@ -203,7 +184,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildErrorWidget()
           : TabBarView(
@@ -222,7 +203,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
         _buildSearchSection(),
         Expanded(
           child: _isSearching
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: CampusProgress())
               : _buildCourseList(_searchResults, true),
         ),
       ],
@@ -246,7 +227,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
     return AdaptiveCard(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
-      child: TextField(
+      child: CampusInput(
         decoration: InputDecoration(
           hintText: '搜索课程名称、课程代码或教师...',
           prefixIcon: const Icon(Icons.search),
@@ -492,7 +473,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
             const SizedBox(height: 16),
             // 这里应该显示可选的教学班列表
             // 简化实现，显示一个默认选项
-            ListTile(
+            CampusRow(
               title: const Text('默认教学班'),
               subtitle: Text(course.schedule),
               trailing: AdaptivePrimaryButton(

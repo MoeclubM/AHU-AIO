@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../auth/cas_auth_cache.dart';
 import '../finance_balance_sync.dart';
 import '../api/synjones_client.dart';
 import '../api/synjones_offline_code.dart';
@@ -52,13 +51,6 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
     });
     try {
       await _client.init();
-      if (!_client.loggedIn) {
-        final result = await _client.casLoginWithCachedSession();
-        if (result == null || !result.success) {
-          throw StateError(result?.message ?? '请先登录一卡通系统');
-        }
-        await CasAuthCache.markLoggedIn('ycard');
-      }
       final userResp = await _client.fetchUserInfo();
       final paymentResp = await _client.getPaymentInfo();
       _user = userResp['data'] as Map<String, dynamic>?;
@@ -212,8 +204,8 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
     return Scaffold(
       appBar: widget.embed ? null : AdaptiveTopAppBar(title: const Text('一码通')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          ? const Center(child: CampusProgress())
+          : CampusRefresh(
               onRefresh: _refreshCode,
               child: ListView(
                 padding: adaptivePagePadding(context, horizontal: 16, top: 12),
@@ -289,10 +281,10 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
         children: [
           Row(
             children: [
-              CircleAvatar(
+              CampusAvatar(
                 radius: 28,
                 backgroundColor: colorScheme.surface,
-                child: CircleAvatar(
+                child: CampusAvatar(
                   radius: 24,
                   backgroundImage: headImage,
                   child: headImage == null
@@ -405,9 +397,7 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
                                 ClipboardData(text: _oneCode!),
                               );
                               if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('一码通内容已复制')),
-                              );
+                              campusNotice(context, '一码通内容已复制');
                             },
                       icon: const Icon(Icons.copy),
                       tooltip: '复制二维码内容',
@@ -453,7 +443,7 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
       return const SizedBox(
         width: 260,
         height: 260,
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: CampusProgress()),
       );
     }
     final bool miuix = isMiuixUi();

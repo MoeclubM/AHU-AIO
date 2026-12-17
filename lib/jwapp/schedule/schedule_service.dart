@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
+
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/getclass.dart';
@@ -84,10 +86,7 @@ class ScheduleService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final token = globals.idToken;
-      if (token == null) {
-        throw Exception('未找到登录令牌');
-      }
+      final token = globals.idToken ?? '';
 
       String? actualSemesterId = semesterId;
       if (actualSemesterId == null) {

@@ -1102,9 +1102,8 @@ class _PillInnerShadowPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (alpha <= 0 || blurRadius <= 0 || size.isEmpty) return;
     final Rect rect = Offset.zero & size;
-    final Path outer = MiuixSquircleBorder(
-      cornerRadius: radius,
-    ).getOuterPath(rect);
+    final Path outer = MiuixSquircleBorder(cornerRadius: radius)
+        .getOuterPath(rect);
 
     // 只保留贴近边缘的一条带：外轮廓减去内缩轮廓，再整体高斯模糊。
     final double band = math.min(blurRadius * 2, rect.shortestSide / 2);

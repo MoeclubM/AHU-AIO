@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
 import '../../adaptive_dropdown.dart';
@@ -35,14 +36,16 @@ class _CalendarPageState extends State<CalendarPage> {
 
     try {
       // 获取学期列表
-      final semestersData = await CalendarApi.getAllSemesters(globals.idToken!);
+      final semestersData = await CalendarApi.getAllSemesters(
+        globals.idToken ?? '',
+      );
       final semesters = semestersData
           .map((data) => SemesterModel.fromJson(data))
           .toList();
 
       // 获取当前学期
       final currentSemesterData = await CalendarApi.getCurrentSemester(
-        globals.idToken!,
+        globals.idToken ?? '',
       );
       final currentSemesterId = currentSemesterData['id'] as int? ?? 0;
 
@@ -77,14 +80,14 @@ class _CalendarPageState extends State<CalendarPage> {
     try {
       // 获取校历布局表
       final layoutData = await CalendarApi.getCampusLayoutTable(
-        globals.idToken!,
+        globals.idToken ?? '',
         semester.id,
       );
       final layout = CalendarLayoutModel.fromJson(layoutData);
 
       // 获取校历事件
       final eventsData = await CalendarApi.getCalendarEvents(
-        globals.idToken!,
+        globals.idToken ?? '',
         semester.id,
       );
       final events = (eventsData['events'] as List? ?? [])
@@ -117,7 +120,7 @@ class _CalendarPageState extends State<CalendarPage> {
     return Scaffold(
       appBar: const AdaptiveTopAppBar(title: Text('校历查询')),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildErrorWidget()
           : Column(
@@ -247,7 +250,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Widget _buildCalendarHeader() {
     final semester = _selectedSemester!;
 
-    return Card.filled(
+    return AdaptiveCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -309,7 +312,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Widget _buildWeekCalendar() {
     final layout = _calendarLayout!;
 
-    return Card.filled(
+    return AdaptiveCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -355,7 +358,7 @@ class _CalendarPageState extends State<CalendarPage> {
             ],
           ),
         ),
-        const Divider(height: 1),
+        const CampusDivider(height: 1),
         // 周数网格
         ...weeks
             .take(4)
@@ -421,7 +424,7 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _buildEventsSection() {
-    return Card.filled(
+    return AdaptiveCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

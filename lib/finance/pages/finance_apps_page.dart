@@ -48,9 +48,8 @@ class _FinanceAppsPageState extends State<FinanceAppsPage> {
           .toList();
       final frontConfig = frontInfo['data']?['getFrontConfig'];
       if (frontConfig != null) {
-        final recharge = RegExp(
-          r'"recharge"\s*:\s*"?(\d+)"?',
-        ).firstMatch(frontConfig.toString());
+        final recharge = RegExp(r'"recharge"\s*:\s*"?(\d+)"?')
+            .firstMatch(frontConfig.toString());
         if (recharge != null) {
           _cardRechargeFeeitemId = int.parse(recharge.group(1)!);
         }
@@ -69,10 +68,10 @@ class _FinanceAppsPageState extends State<FinanceAppsPage> {
     return Scaffold(
       appBar: AdaptiveTopAppBar(title: const Text('一卡通功能')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildError()
-          : RefreshIndicator(
+          : CampusRefresh(
               onRefresh: _loadApps,
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),
@@ -108,10 +107,13 @@ class _FinanceAppsPageState extends State<FinanceAppsPage> {
   Widget _buildApp(Map<String, dynamic> app) {
     final action = _actionText(app);
     return AdaptiveCard(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Colors.indigo.shade50,
-          child: Icon(_icon(app), color: Colors.indigo.shade700),
+      child: CampusRow(
+        leading: CampusAvatar(
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          child: Icon(
+            _icon(app),
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
+          ),
         ),
         title: Text(_appTitle(app)),
         subtitle: Padding(
@@ -182,9 +184,7 @@ class _FinanceAppsPageState extends State<FinanceAppsPage> {
       return;
     }
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('该服务还没有原生接口映射：$title')));
+    campusNotice(context, '该服务还没有原生接口映射：$title');
   }
 
   String _actionText(Map<String, dynamic> app) {

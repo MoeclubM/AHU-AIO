@@ -3,33 +3,30 @@ import 'package:ahu_aio/main_layout_screen.dart';
 
 void main() {
   group('MainLayoutScreen calculateSubTabVisibility', () {
-    test(
-      'sub-tab bar stays at 1.0 (continuous display, never hides) for pages 0 to 2',
-      () {
-        // 0: 微教务
-        expect(MainLayoutScreen.calculateSubTabVisibility(0.0), 1.0);
-        expect(MainLayoutScreen.calculateSubTabVisibility(0.25), 1.0);
-        expect(
-          MainLayoutScreen.calculateSubTabVisibility(0.5),
-          1.0,
-          reason: '微教务与安大教务正中间时不应收起',
-        );
-        expect(MainLayoutScreen.calculateSubTabVisibility(0.75), 1.0);
+    test('sub-tab bar stays at 1.0 (continuous display, never hides) for pages 0 to 2', () {
+      // 0: 微教务
+      expect(MainLayoutScreen.calculateSubTabVisibility(0.0), 1.0);
+      expect(MainLayoutScreen.calculateSubTabVisibility(0.25), 1.0);
+      expect(
+        MainLayoutScreen.calculateSubTabVisibility(0.5),
+        1.0,
+        reason: '微教务与安大教务正中间时不应收起',
+      );
+      expect(MainLayoutScreen.calculateSubTabVisibility(0.75), 1.0);
 
-        // 1: 安大教务
-        expect(MainLayoutScreen.calculateSubTabVisibility(1.0), 1.0);
-        expect(MainLayoutScreen.calculateSubTabVisibility(1.25), 1.0);
-        expect(
-          MainLayoutScreen.calculateSubTabVisibility(1.5),
-          1.0,
-          reason: '安大教务与一卡通正中间时不应收起',
-        );
-        expect(MainLayoutScreen.calculateSubTabVisibility(1.75), 1.0);
+      // 1: 安大教务
+      expect(MainLayoutScreen.calculateSubTabVisibility(1.0), 1.0);
+      expect(MainLayoutScreen.calculateSubTabVisibility(1.25), 1.0);
+      expect(
+        MainLayoutScreen.calculateSubTabVisibility(1.5),
+        1.0,
+        reason: '安大教务与一卡通正中间时不应收起',
+      );
+      expect(MainLayoutScreen.calculateSubTabVisibility(1.75), 1.0);
 
-        // 2: 一卡通
-        expect(MainLayoutScreen.calculateSubTabVisibility(2.0), 1.0);
-      },
-    );
+      // 2: 一卡通
+      expect(MainLayoutScreen.calculateSubTabVisibility(2.0), 1.0);
+    });
 
     test(
       'sub-tab bar smoothly retracts between page 2 (一卡通) and page 3 (设置)',

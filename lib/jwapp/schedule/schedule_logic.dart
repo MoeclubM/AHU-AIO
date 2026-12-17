@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:get/get.dart';
+
 import 'schedule_service.dart';
 import 'semester_config.dart';
 import '../api/getallsemesters.dart';
@@ -115,7 +117,9 @@ class ScheduleLogic extends GetxController {
   Future<void> _refreshSemesterData() async {
     final oldCurrentId = currentSemesterInfo.value?.id;
     await SemesterConfig.refresh();
-    allSemesters.value = SemesterConfig.cachedSemesters ?? allSemesters;
+    // 离线无缓存时保留现有列表；RxList 不能把自身作为 .value。
+    final cached = SemesterConfig.cachedSemesters;
+    if (cached != null) allSemesters.value = cached;
     final current = SemesterConfig.cachedCurrentSemester;
     if (current == null) return;
     currentSemesterInfo.value = current;

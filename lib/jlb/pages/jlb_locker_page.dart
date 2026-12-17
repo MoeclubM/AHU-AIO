@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../api/jlb_client.dart';
@@ -156,9 +158,8 @@ class _JlbLockerPageState extends State<JlbLockerPage>
         _lastCheckedClipboard = text;
         String extracted = text;
         if (text.contains('sessionId')) {
-          final match = RegExp(
-            r'sessionId[:=]\s*([a-zA-Z0-9_-]+)',
-          ).firstMatch(text);
+          final match = RegExp(r'sessionId[:=]\s*([a-zA-Z0-9_-]+)')
+              .firstMatch(text);
           if (match != null) {
             extracted = match.group(1)!;
           }
@@ -377,7 +378,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
   }
 
   void _showOpenBoxProgressDialog(JlbParcelInfo parcel) {
-    showDialog(
+    showAdaptiveAppDialog(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
@@ -407,14 +408,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
 
   void _showSnackBar(String message, {bool isSuccess = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isSuccess ? Colors.green.shade700 : null,
-        duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    campusNotice(context, message, duration: const Duration(seconds: 3));
   }
 
   @override
@@ -512,29 +506,24 @@ class _JlbLockerPageState extends State<JlbLockerPage>
               ],
             ),
             if (_isSessionExpanded) ...[
-              const Divider(height: 20),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.blue.shade700,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(44),
-                ),
+              const CampusDivider(height: 20),
+              AdaptivePrimaryButton(
                 icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-                label: const Text(
+                child: const Text(
                   '电脑屏幕扫码自动导入 (推荐)',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 onPressed: _openScannerPage,
               ),
               const SizedBox(height: 14),
-              TextField(
+              CampusInput(
                 controller: _sessionController,
                 decoration: InputDecoration(
                   labelText: '近邻宝 Session ID',
                   hintText: '粘贴抓包获取的 sessionId 凭证',
                   isDense: true,
                   border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
+                  suffixIcon: AdaptiveIconButton(
                     icon: const Icon(Icons.content_paste, size: 20),
                     tooltip: '粘贴剪贴板',
                     onPressed: () async {
@@ -552,9 +541,9 @@ class _JlbLockerPageState extends State<JlbLockerPage>
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AdaptiveOutlinedButton(
                       icon: const Icon(Icons.wechat, size: 18),
-                      label: const Text('拉起微信'),
+                      child: const Text('拉起微信'),
                       onPressed: _launchWeChatApp,
                     ),
                   ),
@@ -569,7 +558,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CampusProgress(strokeWidth: 2),
                             )
                           : const Text('验证凭证'),
                     ),
@@ -604,7 +593,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: CampusInput(
                     controller: _expController,
                     keyboardType: TextInputType.text,
                     textInputAction: TextInputAction.search,
@@ -614,7 +603,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                       isDense: true,
                       border: const OutlineInputBorder(),
                       suffixIcon: _expController.text.isNotEmpty
-                          ? IconButton(
+                          ? AdaptiveIconButton(
                               icon: const Icon(Icons.clear, size: 18),
                               onPressed: () {
                                 _expController.clear();
@@ -627,7 +616,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(
+                AdaptiveIconButton(
                   icon: const Icon(Icons.content_paste, size: 20),
                   tooltip: '粘贴',
                   onPressed: () async {
@@ -643,16 +632,15 @@ class _JlbLockerPageState extends State<JlbLockerPage>
             if (_historyCodes.isNotEmpty) ...[
               const SizedBox(height: 8),
               SizedBox(
-                height: 28,
+                height: 48,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _historyCodes.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 6),
                   itemBuilder: (context, index) {
                     final code = _historyCodes[index];
-                    return ActionChip(
-                      label: Text(code, style: const TextStyle(fontSize: 11)),
-                      padding: EdgeInsets.zero,
+                    return CampusChip(
+                      label: code,
                       onPressed: () {
                         _expController.text = code;
                         _queryExpCode(code);
@@ -674,7 +662,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(
+                            child: CampusProgress(
                               strokeWidth: 2,
                               color: Colors.white,
                             ),
@@ -685,10 +673,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 2,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(42),
-                    ),
+                  child: AdaptiveOutlinedButton(
                     onPressed: _isLoadingUnpicked
                         ? null
                         : () => _fetchUnpickedList(silent: false),
@@ -696,7 +681,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CampusProgress(strokeWidth: 2),
                           )
                         : Text(
                             _unpickedList.isNotEmpty
@@ -737,7 +722,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                 ),
               ],
             ),
-            const Divider(height: 16),
+            const CampusDivider(height: 16),
             if (_unpickedList.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 16),
@@ -748,12 +733,12 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: _unpickedList.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const CampusDivider(height: 1),
                 itemBuilder: (context, index) {
                   final item = _unpickedList[index];
-                  return ListTile(
+                  return CampusRow(
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
+                    leading: CampusAvatar(
                       backgroundColor: item.isSmartLocker
                           ? Colors.blue.shade100
                           : Colors.orange.shade100,
@@ -950,7 +935,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                       ),
                     ],
                   ),
-                  IconButton(
+                  AdaptiveIconButton(
                     icon: const Icon(Icons.copy),
                     tooltip: '复制取件码',
                     onPressed: () {
@@ -986,14 +971,9 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                 if (parcel.canOpenBox) ...[
                   Expanded(
                     flex: 3,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.green.shade700,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(44),
-                      ),
+                    child: AdaptivePrimaryButton(
                       icon: const Icon(Icons.lock_open, size: 20),
-                      label: const Text(
+                      child: const Text(
                         '一键打开柜门',
                         style: TextStyle(
                           fontSize: 15,
@@ -1008,14 +988,9 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                     parcel.orderId.isNotEmpty) ...[
                   Expanded(
                     flex: 3,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.orange.shade800,
-                        side: BorderSide(color: Colors.orange.shade400),
-                        minimumSize: const Size.fromHeight(44),
-                      ),
+                    child: AdaptiveOutlinedButton(
                       icon: const Icon(Icons.refresh_rounded, size: 20),
-                      label: const Text(
+                      child: const Text(
                         '已取走 (再次开箱)',
                         style: TextStyle(
                           fontSize: 14,
@@ -1029,12 +1004,9 @@ class _JlbLockerPageState extends State<JlbLockerPage>
                 ],
                 Expanded(
                   flex: 2,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                    ),
+                  child: AdaptiveOutlinedButton(
                     icon: const Icon(Icons.copy, size: 18),
-                    label: const Text('复制详情'),
+                    child: const Text('复制详情'),
                     onPressed: () => _copyParcelInfo(parcel),
                   ),
                 ),
@@ -1191,7 +1163,7 @@ class _OpenBoxProgressDialogState extends State<_OpenBoxProgressDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AdaptiveAlertDialog(
       title: Row(
         children: [
           Icon(
@@ -1218,7 +1190,7 @@ class _OpenBoxProgressDialogState extends State<_OpenBoxProgressDialog> {
           Text(_statusText, style: const TextStyle(fontSize: 14)),
           if (!_isFinished) ...[
             const SizedBox(height: 16),
-            const LinearProgressIndicator(),
+            const CampusLinearProgress(),
           ],
           if (_errorDetail.isNotEmpty) ...[
             const SizedBox(height: 12),

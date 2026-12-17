@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../globals.dart' as globals;
 import '../api/jw_api.dart';
 import '../login/jw_login_service.dart';
@@ -170,7 +172,7 @@ class _JwHomePageState extends State<JwHomePage>
               ],
             ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : showFullscreenError
           ? Center(
               child: Column(
@@ -186,7 +188,7 @@ class _JwHomePageState extends State<JwHomePage>
                 ],
               ),
             )
-          : RefreshIndicator(
+          : CampusRefresh(
               onRefresh: _loadData,
               child: ListView(
                 padding: adaptivePagePadding(context, horizontal: 16, top: 16),
@@ -234,7 +236,7 @@ class _JwHomePageState extends State<JwHomePage>
             ),
           ),
           const SizedBox(width: 8),
-          InkWell(
+          CampusTap(
             onTap: _loadData,
             borderRadius: BorderRadius.circular(8),
             child: Padding(
@@ -301,7 +303,7 @@ class _JwHomePageState extends State<JwHomePage>
     final noReadCount = noticeCount['noReadCount'] ?? 0;
 
     return AdaptiveCard(
-      child: ListTile(
+      child: CampusRow(
         leading: Icon(
           noReadCount > 0
               ? Icons.notifications_active

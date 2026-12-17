@@ -1,6 +1,7 @@
 import 'dart:io' as io;
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
 import '../api/jw_api.dart';
 
 /// 将 Dio 会话 Cookie 同步到 InAppWebView，供教务网页版功能使用。
@@ -9,6 +10,7 @@ class JwWebViewAuth {
 
   /// 把 [targetUrl] 所需 Cookie 写入 WebView。
   static Future<void> syncCookies(String targetUrl) async {
+    if (!isAcademicUrl(targetUrl)) return;
     final api = JwApi();
     await api.init();
 
@@ -54,10 +56,27 @@ class JwWebViewAuth {
     }
   }
 
+  static bool isAcademicUrl(String? value) {
+    final url = Uri.tryParse(value ?? '');
+    return url != null &&
+        url.scheme == 'https' &&
+        url.port == 443 &&
+        url.userInfo.isEmpty &&
+        url.host == 'jw.ahu.edu.cn';
+  }
+
   /// 是否跳转到登录页（会话失效）。
   static bool isLoginRedirect(String? currentUrl, String originalUrl) {
-    final url = currentUrl ?? '';
-    if (!url.contains('/login')) return false;
-    return !originalUrl.contains('/login');
+    if (!isAcademicUrl(originalUrl)) return false;
+    final url = Uri.tryParse(currentUrl ?? '');
+    if (url == null ||
+        url.scheme != 'https' ||
+        url.port != 443 ||
+        url.userInfo.isNotEmpty) {
+      return false;
+    }
+    return (isAcademicUrl(currentUrl) && url.path.endsWith('/login') ||
+            url.host == 'one.ahu.edu.cn' && url.path == '/cas/login') &&
+        !Uri.parse(originalUrl).path.endsWith('/login');
   }
 }

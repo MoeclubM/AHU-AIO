@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:http/http.dart' as http;
 import 'package:pointycastle/export.dart';
 import 'package:asn1lib/asn1lib.dart';
@@ -24,18 +25,17 @@ MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCFY5N+9UX+0BF+xz1svFguI4CIDvmQTfINkOZ1HOO3
 
       // 拼接 URL 查询参数
       final Uri url =
-          Uri.parse(
-            'https://jwapp.ahu.edu.cn/token/password/passwordLogin',
-          ).replace(
-            queryParameters: {
-              'username': username,
-              'password': encryptedPassword,
-              'appId': 'DEVICE_ID',
-              'deviceId': 'DEVICE_ID',
-              'osType': 'web',
-              'geo': '',
-            },
-          );
+          Uri.parse('https://jwapp.ahu.edu.cn/token/password/passwordLogin')
+              .replace(
+                queryParameters: {
+                  'username': username,
+                  'password': encryptedPassword,
+                  'appId': 'DEVICE_ID',
+                  'deviceId': 'DEVICE_ID',
+                  'osType': 'web',
+                  'geo': '',
+                },
+              );
 
       final Map<String, String> headers = {
         'accept': 'application/json',
@@ -44,8 +44,7 @@ MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCFY5N+9UX+0BF+xz1svFguI4CIDvmQTfINkOZ1HOO3
         'content-type': 'application/x-www-form-urlencoded',
         'origin': 'https://jwapp.ahu.edu.cn',
         'referer': 'https://jwapp.ahu.edu.cn/uniapp/',
-        'user-agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
         'sec-ch-ua':
             '"Chromium";v="140", "Not=A?Brand";v="24", "Google Chrome";v="140"',
         'sec-ch-ua-mobile': '?0',

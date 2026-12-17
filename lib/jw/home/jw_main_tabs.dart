@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../../theme_manager.dart';
@@ -10,10 +11,12 @@ import '../pages/jw_program_page.dart';
 
 class JwMainTabs extends StatefulWidget {
   final bool isActive;
+  final PreferredSizeWidget? sectionTabs;
   final PageController pageController;
   const JwMainTabs({
     super.key,
     this.isActive = false,
+    this.sectionTabs,
     required this.pageController,
   });
 
@@ -81,6 +84,7 @@ class _JwMainTabsState extends State<JwMainTabs>
     return Scaffold(
       appBar: showTitle
           ? AdaptiveTopAppBar(
+              bottom: widget.sectionTabs,
               title: const Text('安大教务'),
               actions: [
                 AdaptiveIconButton(
@@ -101,16 +105,23 @@ class _JwMainTabsState extends State<JwMainTabs>
       body: SafeArea(
         top: !showTitle,
         bottom: false,
-        child: PageView(
-          physics: const NeverScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          controller: widget.pageController,
+        child: Column(
           children: [
-            JwHomePage(embed: true),
-            JwSchedulePage(key: _schedulePageKey, embed: true),
-            JwGradesPage(embed: true),
-            JwProgramPage(embed: true),
+            if (!showTitle && widget.sectionTabs != null) widget.sectionTabs!,
+            Expanded(
+              child: PageView(
+                physics: const NeverScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                controller: widget.pageController,
+                children: [
+                  JwHomePage(embed: true),
+                  JwSchedulePage(key: _schedulePageKey, embed: true),
+                  JwGradesPage(embed: true),
+                  JwProgramPage(embed: true),
+                ],
+              ),
+            ),
           ],
         ),
       ),

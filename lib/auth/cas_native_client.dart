@@ -34,8 +34,7 @@ class CasNativeClient {
             connectTimeout: const Duration(seconds: 15),
             receiveTimeout: const Duration(seconds: 15),
             headers: {
-              'Accept':
-                  'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
               'User-Agent':
                   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
                   '(KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
@@ -48,9 +47,8 @@ class CasNativeClient {
   }
 
   static Uri loginUriForService(String serviceUrl) {
-    return Uri.parse(
-      '$_casBase/cas/login',
-    ).replace(queryParameters: {'service': serviceUrl});
+    return Uri.parse('$_casBase/cas/login')
+        .replace(queryParameters: {'service': serviceUrl});
   }
 
   Future<CasNativeLoginResult> login({
@@ -58,6 +56,7 @@ class CasNativeClient {
     required String username,
     required String password,
     required bool trustDevice,
+    bool allowDeviceBinding = true,
   }) async {
     // 强制使用提供的凭据重新进行 CAS 认证，清除可能残留的旧 CAS 会话 Cookie，确保 CAS 显示登录页面并验证传入的账号密码
     await cookieJar.delete(Uri.parse(_casBase), true);
@@ -79,11 +78,20 @@ class CasNativeClient {
         loginPage.headers.value('location')!,
       );
       initialRedirects.add(currentLoginUri);
+      if (initialRedirects.length > 10) {
+        throw StateError('CAS 登录跳转次数过多');
+      }
     }
     if (loginPage.statusCode != 200 || loginPage.data == null) {
       throw StateError('CAS 登录页加载失败：${loginPage.statusCode}');
     }
 
+    if (!_isCasLoginUri(loginPage.realUri) ||
+        loginPage.realUri.scheme != 'https' ||
+        loginPage.realUri.port != 443 ||
+        loginPage.realUri.userInfo.isNotEmpty) {
+      throw StateError('统一认证页地址异常，已停止登录');
+    }
     final html = loginPage.data!;
     final lt = _hiddenValue(html, 'lt');
     final execution = _hiddenValue(html, 'execution');
@@ -96,6 +104,7 @@ class CasNativeClient {
     });
     final info = device['info']?.toString();
     if (info == 'unbind') {
+      if (!allowDeviceBinding) throw StateError('请先在统一认证完成设备验证');
       final bind = await _postDevice({
         'saveDevice': trustDevice ? 1 : 0,
         'method': 'bind2',
@@ -164,6 +173,7 @@ class CasNativeClient {
     var current = firstUri;
     while (true) {
       redirects.add(current);
+      if (redirects.length > 12) throw StateError('CAS 服务跳转次数过多');
       final resp = await _dio.getUri<String>(
         current,
         options: Options(
@@ -188,13 +198,14 @@ class CasNativeClient {
       data: data,
       options: Options(
         contentType: Headers.formUrlEncodedContentType,
+        followRedirects: false,
         validateStatus: (status) => status != null && status < 500,
       ),
     );
     final body = resp.data;
     if (body is Map) return Map<String, dynamic>.from(body);
     if (body is String) return Map<String, dynamic>.from(jsonDecode(body));
-    throw StateError('CAS 设备接口返回异常：$body');
+    throw StateError('CAS 设备接口返回异常');
   }
 
   static bool _isRedirect(int? statusCode) {
@@ -202,7 +213,7 @@ class CasNativeClient {
   }
 
   static bool _isCasLoginUri(Uri uri) {
-    return uri.host == 'one.ahu.edu.cn' && uri.path.contains('/cas/login');
+    return uri.host == 'one.ahu.edu.cn' && uri.path == '/cas/login';
   }
 
   static String _hiddenValue(String html, String name) {

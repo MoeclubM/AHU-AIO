@@ -3,15 +3,15 @@
 /// 对照 [KernelSU-Style-UI-Kit](https://github.com/chenaizhang/KernelSU-Style-UI-Kit)：
 /// 该套件与 Miuix 同源观感，但依赖 Compose + `miuix-kmp`，本项目不能直接引用。
 /// 这里在 Flutter / 自研 Miuix 上复刻其布局节奏与组件形态：
-/// 警告卡、状态大卡、Expressive 开关、可编辑箭头行、Tonal 卡、搜索栏、设置分组。
+/// 警告卡、状态大卡与搜索栏。
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'miuix/miuix_components.dart';
 import 'miuix/miuix_theme.dart';
 import 'theme_manager.dart';
+import 'adaptive_ui.dart';
 
 bool _isMiuix() => ThemeManager().isMiuix;
 
@@ -36,6 +36,25 @@ class WarningCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isMiuix()) {
+      final colors = Theme.of(context).colorScheme;
+      return AdaptiveCard(
+        padding: padding,
+        color: colors.errorContainer,
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ),
+            ?action,
+          ],
+        ),
+      );
+    }
     final MiuixThemeData miuix = MiuixTheme.of(context);
     final bool dynamic = miuix.isDynamic;
     final Color bg = dynamic
@@ -97,6 +116,18 @@ class StatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!_isMiuix()) {
+      final colors = Theme.of(context).colorScheme;
+      return AdaptiveCard(
+        color: ok ? colors.secondaryContainer : colors.errorContainer,
+        onTap: onTap,
+        child: CampusRow(
+          title: Text(title),
+          subtitle: Text(summary),
+          leading: Icon(ok ? okIcon : badIcon),
+        ),
+      );
+    }
     final Color bg = ok ? const Color(0xFFDFFAE4) : const Color(0xFFF8E2E2);
     final Color iconColor = ok
         ? const Color(0xFF36D167)
@@ -157,206 +188,6 @@ class StatusCard extends StatelessWidget {
   }
 }
 
-/// M3 Expressive 开关：拇指上带 ✓ / ✕ 图标（KernelSU `ExpressiveSwitch`）。
-class ExpressiveSwitch extends StatelessWidget {
-  const ExpressiveSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.enabled = true,
-    this.showThumbIcon = true,
-  });
-
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-  final bool enabled;
-  final bool showThumbIcon;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Switch(
-      value: value,
-      onChanged: enabled ? onChanged : null,
-      thumbIcon: !showThumbIcon
-          ? null
-          : WidgetStatePropertyAll(
-              Icon(
-                value ? Icons.check_rounded : Icons.close_rounded,
-                size: 16,
-                color: value ? scheme.primary : scheme.surfaceContainerHighest,
-              ),
-            ),
-    );
-  }
-}
-
-/// 可编辑箭头行：点开对话框改数字/文本（KernelSU `SuperEditArrow`）。
-class SuperEditArrow extends StatefulWidget {
-  const SuperEditArrow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.onValueChange,
-    this.summary,
-    this.leading,
-    this.keyboardType = TextInputType.number,
-    this.suffix,
-  });
-
-  final String title;
-  final String value;
-  final ValueChanged<String> onValueChange;
-  final String? summary;
-  final Widget? leading;
-  final TextInputType keyboardType;
-  final String? suffix;
-
-  @override
-  State<SuperEditArrow> createState() => _SuperEditArrowState();
-}
-
-class _SuperEditArrowState extends State<SuperEditArrow> {
-  Future<void> _edit() async {
-    final controller = TextEditingController(text: widget.value);
-    final String? next = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(widget.title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: widget.keyboardType,
-            maxLines: 1,
-            decoration: InputDecoration(
-              suffixText: widget.suffix,
-              border: const OutlineInputBorder(),
-            ),
-            onSubmitted: (v) => Navigator.of(context).pop(v),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('确定'),
-            ),
-          ],
-        );
-      },
-    );
-    controller.dispose();
-    if (next == null || !mounted) return;
-    HapticFeedback.selectionClick();
-    widget.onValueChange(next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_isMiuix()) {
-      return MiuixSuperArrow(
-        title: widget.title,
-        summary: widget.summary,
-        value: widget.value,
-        startAction: widget.leading,
-        onTap: _edit,
-      );
-    }
-    return ListTile(
-      leading: widget.leading,
-      title: Text(widget.title),
-      subtitle: widget.summary != null ? Text(widget.summary!) : null,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(widget.value, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right),
-        ],
-      ),
-      onTap: _edit,
-    );
-  }
-}
-
-/// KernelSU 布局节奏：列表左右 12dp、组间距 12dp。
-abstract final class KsSpacing {
-  static const double pageHorizontal = 12;
-  static const double groupGap = 12;
-  static const double cardRadius = 16;
-}
-
-/// 设置分组：一组选项包在一张卡里，组间 12dp。
-///
-/// 对应 KernelSU 设置页 `LazyColumn` + `Card(padding(top=12))` 的分组方式。
-class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.children, this.padding});
-
-  final List<Widget> children;
-  final EdgeInsets? padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget card = Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KsSpacing.cardRadius),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: children),
-    );
-    return Padding(
-      padding:
-          padding ??
-          const EdgeInsets.fromLTRB(
-            KsSpacing.pageHorizontal,
-            0,
-            KsSpacing.pageHorizontal,
-            KsSpacing.groupGap,
-          ),
-      child: card,
-    );
-  }
-}
-
-/// MD3 Tonal 卡：`surfaceContainerLow` 一类的抬升表面。
-///
-/// 对应 `TonalCard.kt`：`surfaceColorAtElevation(1.dp)` + large 圆角。
-class TonalCard extends StatelessWidget {
-  const TonalCard({
-    super.key,
-    required this.child,
-    this.onTap,
-    this.padding = const EdgeInsets.all(16),
-    this.borderRadius = KsSpacing.cardRadius,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final EdgeInsets padding;
-  final double borderRadius;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color bg = scheme.surfaceContainerLow;
-    final Widget content = Padding(padding: padding, child: child);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: bg,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(borderRadius),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
-    );
-  }
-}
-
 /// KernelSU 风格搜索栏：圆角胶囊输入框 + 支持一键清空。
 ///
 /// 对应 `SuperSearchBar` / Material `SearchBar` 的简化 Flutter 形态，
@@ -380,7 +211,7 @@ class SuperSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return TextField(
+    return CampusInput(
       controller: controller,
       autofocus: autofocus,
       textInputAction: TextInputAction.search,
@@ -393,7 +224,7 @@ class SuperSearchBar extends StatelessWidget {
           valueListenable: controller,
           builder: (context, value, _) {
             if (value.text.isEmpty) return const SizedBox.shrink();
-            return IconButton(
+            return AdaptiveIconButton(
               icon: const Icon(Icons.close_rounded),
               tooltip: '清空',
               onPressed: () {

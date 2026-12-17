@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,7 +134,7 @@ class _SchedulePageState extends State<SchedulePage>
           }
         }
 
-        return RefreshIndicator(
+        return CampusRefresh(
           onRefresh: _logic.refreshData,
           child: GestureDetector(
             onDoubleTap: () {
@@ -170,7 +171,7 @@ class _SchedulePageState extends State<SchedulePage>
                   if (isLoading)
                     const Padding(
                       padding: EdgeInsets.only(top: 8.0),
-                      child: LinearProgressIndicator(),
+                      child: CampusLinearProgress(),
                     ),
                   if (errorText.isNotEmpty) _buildErrorNotice(errorText),
                   _buildScheduleTable(),
@@ -731,7 +732,7 @@ class _SchedulePageState extends State<SchedulePage>
 
     return Material(
       color: Colors.transparent,
-      child: InkWell(
+      child: CampusTap(
         onTap: () => _showCourseDetailsModal(entry, context),
         borderRadius: BorderRadius.circular(8),
         child: Container(
@@ -814,110 +815,97 @@ class _SchedulePageState extends State<SchedulePage>
     // 用 sheetAnimationStyle 让 route 自建自释放控制器，切勿改用
     // transitionAnimationController + 手动 dispose——route 的 future 在
     // pop 开始时即完成，提前 dispose 会让退场动画卡死、遮罩无法关闭。
-    showModalBottomSheet(
+    showCampusSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 150),
-        reverseDuration: Duration(milliseconds: 120),
-      ),
       builder: (ctx) {
-        return Material(
-          color: colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4.5,
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: colorScheme.onSurfaceVariant.withOpacity(0.4),
-                        borderRadius: BorderRadius.circular(2.25),
-                      ),
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.onSurfaceVariant.withOpacity(0.4),
+                      borderRadius: BorderRadius.circular(2.25),
                     ),
                   ),
-                  Row(
-                    children: [
+                ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: textColor.withOpacity(0.3)),
+                      ),
+                      child: Text(
+                        '${entry.effectiveStartUnit}-${entry.effectiveEndUnit}节',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                    if (entry.isHonorCourse) ...[
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: bg,
+                          color: Colors.amber.shade100,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: textColor.withOpacity(0.3)),
                         ),
-                        child: Text(
-                          '${entry.effectiveStartUnit}-${entry.effectiveEndUnit}节',
+                        child: const Text(
+                          '荣誉课程',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
-                            color: textColor,
+                            color: Colors.deepOrange,
                           ),
                         ),
                       ),
-                      if (entry.isHonorCourse) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.shade100,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            '荣誉课程',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.deepOrange,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  entry.courseName,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    entry.courseName,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildDetailItem(
-                    Icons.place_outlined,
-                    '上课教室',
-                    entry.roomName,
-                  ),
-                  _buildDetailItem(
-                    Icons.person_outline,
-                    '任课教师',
-                    entry.teacherName,
-                  ),
-                  _buildDetailItem(
-                    Icons.access_time,
-                    '具体时间',
-                    '${entry.startTime} - ${entry.endTime}',
-                  ),
-                  _buildDetailItem(
-                    Icons.calendar_today_outlined,
-                    '星期与周次',
-                    '${_weekdays[entry.weekday]} · 第${_logic.selectedWeek.value}周',
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                _buildDetailItem(Icons.place_outlined, '上课教室', entry.roomName),
+                _buildDetailItem(
+                  Icons.person_outline,
+                  '任课教师',
+                  entry.teacherName,
+                ),
+                _buildDetailItem(
+                  Icons.access_time,
+                  '具体时间',
+                  '${entry.startTime} - ${entry.endTime}',
+                ),
+                _buildDetailItem(
+                  Icons.calendar_today_outlined,
+                  '星期与周次',
+                  '${_weekdays[entry.weekday]} · 第${_logic.selectedWeek.value}周',
+                ),
+              ],
             ),
           ),
         );

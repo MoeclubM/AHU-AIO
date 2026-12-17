@@ -191,11 +191,12 @@ void main() {
 
   group('源码里不再出现 Material 2 的下拉与裸顶栏', () {
     /// 递归收集 lib/ 下的 Dart 源码。
-    List<File> libSources() => Directory('lib')
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((File f) => f.path.endsWith('.dart'))
-        .toList();
+    List<File> libSources() =>
+        Directory('lib')
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((File f) => f.path.endsWith('.dart'))
+            .toList();
 
     /// 去掉注释，避免文档里提到组件名就误报。
     String stripComments(String text) => text

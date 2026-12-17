@@ -1,18 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:flutter_miuix/miuix.dart' as mx hide MiuixFontWeightAdjustment;
+
+import 'miuix/adaptive_top_app_bar.dart';
 
 import 'adaptive_ui.dart';
 import 'miuix/miuix_components.dart';
 import 'theme_manager.dart';
 
-/// 主题设置。
-///
-/// 两种风格的布局按设计稿区分：
-/// - **Miuix**：大标题 + 普通返回箭头；所有选项装在**同一张卡片**里，
-///   行内不显示图标，取值行尾随箭头（选择器用上下双箭头）；
-/// - **Material 3**：大标题 + 圆形返回按钮；**每个选项一张独立卡片**，
-///   行内有前置图标，取值行只显示文本。
-///
-/// 两种风格的「界面缩放」都是**卡内内联滑块**，不再弹窗。
+/// 三种外观共用设置数据，使用各自的交互组件。
 class ThemeSettingsScreen extends StatefulWidget {
   const ThemeSettingsScreen({super.key});
 
@@ -46,15 +42,12 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
     final bool miuix = tm.isMiuix;
     final Color iconColor = miuix ? scheme.onSurface : scheme.onSurfaceVariant;
 
-    // 行内容两种风格共用；差别只在是否显示前置图标与卡片如何分组：
-    // - Miuix：一整张卡片装下所有行，行内不显示图标（与设计稿一致）；
-    // - MD3：每行一张独立卡片，行内带前置图标。
     final List<Widget> rows = <Widget>[
       _ThemeRow(
         icon: Icons.dark_mode_outlined,
         iconColor: iconColor,
         title: '主题',
-        subtitle: '选择应用的主题模式',
+        subtitle: '浅色、深色或跟随系统',
         trailing: _ValueTrailing(
           text: tm.currentColorModeName,
           chevron: miuix ? Icons.unfold_more : null,
@@ -65,7 +58,7 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
         icon: Icons.auto_awesome_outlined,
         iconColor: iconColor,
         title: '界面风格',
-        subtitle: '在 Miuix 与 Material 3 之间切换',
+        subtitle: 'Prism UI、Material 3 或 Miuix',
         trailing: _ValueTrailing(
           text: tm.currentUiModeName,
           chevron: miuix ? Icons.unfold_more : null,
@@ -85,7 +78,7 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
           icon: Icons.view_agenda_outlined,
           iconColor: iconColor,
           title: '悬浮底栏',
-          subtitle: '使用类 Apple 风格的悬浮底栏',
+          subtitle: '在悬浮导航与贴底导航之间切换',
           value: tm.enableBottomBarTransparent,
           onChanged: tm.setEnableBottomBarTransparent,
         ),
@@ -103,9 +96,9 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
           icon: Icons.palette_outlined,
           iconColor: iconColor,
           title: '强调色',
-          subtitle: '在使用 Monet 时自定义种子色',
+          subtitle: '动态取色时跟随系统',
           trailing: _ValueTrailing(
-            text: tm.colorMode == ColorMode.monet ? '动态取色' : '默认',
+            text: tm.colorMode == ColorMode.monet ? '动态取色' : '自定义',
             leading: _ColorDot(
               color: tm.keyColor,
               monet: tm.colorMode == ColorMode.monet,
@@ -113,20 +106,30 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
           ),
           onTap: _pickKeyColor,
         ),
-        _ThemeRow(
-          icon: Icons.color_lens_outlined,
-          iconColor: iconColor,
-          title: '调色板风格',
-          subtitle: '用于推导 Material 3 调色板的色调算法',
-          trailing: _ValueTrailing(text: tm.paletteStyle.displayName),
-          onTap: _pickPaletteStyle,
-        ),
+        if (tm.isPrism)
+          _ThemeSwitchRow(
+            icon: Icons.water_drop_outlined,
+            iconColor: iconColor,
+            title: '液态玻璃',
+            subtitle: '为浮动控件添加折射效果',
+            value: tm.prismGlass,
+            onChanged: tm.setPrismGlass,
+          ),
+        if (tm.isMaterial3)
+          _ThemeRow(
+            icon: Icons.tonality_outlined,
+            iconColor: iconColor,
+            title: '调色板风格',
+            subtitle: '调整配色的明度与饱和度',
+            trailing: _ValueTrailing(text: tm.paletteStyle.displayName),
+            onTap: _pickPaletteStyle,
+          ),
       ],
       _ThemeSwitchRow(
         icon: Icons.swipe_outlined,
         iconColor: iconColor,
         title: '预测性返回手势',
-        subtitle: '启用对预测性返回手势的支持',
+        subtitle: '返回时预览上一页',
         value: tm.predictiveBack,
         onChanged: tm.setPredictiveBack,
       ),
@@ -139,13 +142,16 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
     ];
 
     return Scaffold(
+      appBar: tm.isMaterial3
+          ? const AdaptiveTopAppBar(title: Text('主题设置'))
+          : null,
       body: ListView(
         padding: EdgeInsets.only(
-          top: MediaQuery.viewPaddingOf(context).top,
+          top: tm.isMaterial3 ? 12 : MediaQuery.viewPaddingOf(context).top,
           bottom: adaptiveBottomPadding(context, withSubBar: false),
         ),
         children: <Widget>[
-          const AdaptivePageHeader(title: '主题设置'),
+          if (!tm.isMaterial3) const AdaptivePageHeader(title: '主题设置'),
           if (miuix)
             // Miuix：一整张卡片包住所有行，行间不加分隔线。
             Padding(
@@ -156,17 +162,12 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: rows),
               ),
             )
-          else
-            // MD3：每行一张独立卡片。
-            for (final Widget row in rows)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: row,
-                ),
-              ),
+          else ...[
+            const AdaptiveSectionTitle('外观'),
+            AdaptiveSettingsGroup(children: rows.sublist(0, rows.length - 2)),
+            const AdaptiveSectionTitle('交互与显示'),
+            AdaptiveSettingsGroup(children: rows.sublist(rows.length - 2)),
+          ],
         ],
       ),
     );
@@ -197,6 +198,11 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
       title: '界面风格',
       current: _themeManager.uiMode,
       options: const [
+        AdaptiveChoice(
+          value: UiMode.prism,
+          label: 'Prism UI',
+          summary: '默认风格，浮动导航与连续圆角',
+        ),
         AdaptiveChoice(
           value: UiMode.miuix,
           label: 'Miuix',
@@ -310,25 +316,39 @@ class _ThemeSwitchRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isMiuixUi()) {
-      return AdaptiveSwitchTile(
+      final theme = mx.MiuixTheme.of(context);
+      final colors = theme.colors;
+      final defaults = mx.MiuixSwitchDefaults.switchColors(context);
+      final light = theme.brightness == Brightness.light;
+      return mx.MiuixSwitchPreference(
         title: title,
         summary: subtitle,
         value: value,
         enabled: enabled,
         onChanged: onChanged,
+        switchColors: mx.MiuixSwitchColors(
+          checkedThumbColor: defaults.checkedThumbColor,
+          uncheckedThumbColor: light ? colors.onPrimary : colors.onSurface,
+          disabledCheckedThumbColor: defaults.disabledCheckedThumbColor,
+          disabledUncheckedThumbColor: defaults.disabledUncheckedThumbColor,
+          checkedTrackColor: defaults.checkedTrackColor,
+          uncheckedTrackColor: Color.lerp(
+            colors.surface,
+            colors.onSurface,
+            light ? 0.52 : 0.36,
+          )!,
+          disabledCheckedTrackColor: defaults.disabledCheckedTrackColor,
+          disabledUncheckedTrackColor: defaults.disabledUncheckedTrackColor,
+        ),
       );
     }
-    return SwitchListTile(
-      title: Text(title),
-      subtitle: Text(subtitle),
-      secondary: Icon(icon, size: 24, color: iconColor),
+    return AdaptiveSwitchTile(
+      title: title,
+      summary: subtitle,
+      leading: isMiuixUi() ? null : Icon(icon, size: 24, color: iconColor),
       value: value,
-      onChanged: enabled ? onChanged : null,
-      thumbIcon: WidgetStateProperty.resolveWith<Icon?>(
-        (Set<WidgetState> states) => states.contains(WidgetState.selected)
-            ? const Icon(Icons.check, size: 16)
-            : null,
-      ),
+      enabled: enabled,
+      onChanged: onChanged,
     );
   }
 }
@@ -367,88 +387,77 @@ class _ThemeScaleRow extends StatelessWidget {
           icon: icon,
           iconColor: iconColor,
           title: '界面缩放',
-          subtitle: '调整全局显示比例',
-          trailing: _ValueTrailing(
-            text: '${(clamped * 100).round()}%',
-            chevron: miuix ? Icons.chevron_right : null,
-          ),
+          subtitle: '调整应用内文字大小',
+          trailing: _ValueTrailing(text: '${(clamped * 100).round()}%'),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Stack(
-            alignment: Alignment.center,
-            children: <Widget>[
-              Slider(
-                value: clamped,
-                min: min,
-                max: max,
-                year2023: !miuix,
-                label: '${(clamped * 100).round()}%',
-                onChanged: onChanged,
-              ),
-              if (miuix)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: _MiuixSliderKeyPointsPainter(
-                        value: clamped,
-                        primary: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
+          child: miuix
+              ? SizedBox(
+                  width: double.infinity,
+                  child: mx.MiuixSlider(
+                    value: clamped,
+                    min: min,
+                    max: max,
+                    keyPoints: keyPoints,
+                    showKeyPoints: true,
+                    onValueChanged: onChanged,
                   ),
+                )
+              : _ScaleSlider(
+                  value: clamped,
+                  min: min,
+                  max: max,
+                  label: '${(clamped * 100).round()}%',
+                  materialScale: true,
+                  onChanged: onChanged,
                 ),
-            ],
-          ),
         ),
       ],
     );
   }
 }
 
-/// Miuix 滑块的关键点：按比例在轨道上画小圆点，落在已填充段的用亮色。
-class _MiuixSliderKeyPointsPainter extends CustomPainter {
-  const _MiuixSliderKeyPointsPainter({
+class _ScaleSlider extends StatelessWidget {
+  const _ScaleSlider({
     required this.value,
-    required this.primary,
+    required this.onChanged,
+    this.min = 0,
+    this.max = 1,
+    this.label,
+    this.materialScale = false,
   });
-
   final double value;
-  final Color primary;
+  final double min;
+  final double max;
+  final String? label;
+  final bool materialScale;
+  final ValueChanged<double> onChanged;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    // 与 Slider 的默认内边距对齐：两侧各留出半个滑块宽度。
-    const double horizontalInset = 12;
-    final double usable = size.width - horizontalInset * 2;
-    if (usable <= 0) return;
-    final double centerY = size.height / 2;
-
-    for (final double point in _ThemeScaleRow.keyPoints) {
-      final double t =
-          ((point - _ThemeScaleRow.min) /
-                  (_ThemeScaleRow.max - _ThemeScaleRow.min))
-              .clamp(0.0, 1.0);
-      final double x = horizontalInset + usable * t;
-      canvas.drawCircle(
-        Offset(x, centerY),
-        3,
-        Paint()
-          ..color = point <= value
-              ? Colors.white.withValues(alpha: 0.55)
-              : primary.withValues(alpha: 0.18),
+  Widget build(BuildContext context) {
+    if (isPrismUi()) {
+      return prism.Slider(
+        value: value,
+        min: min,
+        max: max,
+        label: label,
+        onChanged: onChanged,
       );
     }
+    return Slider(
+      // Flutter 3.50 still defaults to the old round thumb when not opted in.
+      // ignore: deprecated_member_use
+      year2023: materialScale ? false : null,
+      value: value,
+      min: min,
+      max: max,
+      label: label,
+      onChanged: onChanged,
+    );
   }
-
-  @override
-  bool shouldRepaint(_MiuixSliderKeyPointsPainter oldDelegate) =>
-      oldDelegate.value != value || oldDelegate.primary != primary;
 }
 
-/// 右侧当前取值：可选色点 + 文本 + 可选箭头。
-///
-/// Miuix 会显示箭头（取值选择器用上下双箭头、可展开项用右箭头）；
-/// MD3 只显示文本。
 class _ValueTrailing extends StatelessWidget {
   const _ValueTrailing({required this.text, this.leading, this.chevron});
 
@@ -459,16 +468,28 @@ class _ValueTrailing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        if (leading != null) ...<Widget>[leading!, const SizedBox(width: 8)],
-        Text(text, style: _valueStyle(context, scheme)),
-        if (chevron != null) ...<Widget>[
-          const SizedBox(width: 4),
-          Icon(chevron, size: 20, color: scheme.onSurfaceVariant),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * .34,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (leading != null) ...<Widget>[leading!, const SizedBox(width: 8)],
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: _valueStyle(context, scheme),
+            ),
+          ),
+          if (chevron != null) ...<Widget>[
+            const SizedBox(width: 4),
+            Icon(chevron, size: 20, color: scheme.onSurfaceVariant),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -660,18 +681,18 @@ class _HsvColorDialogState extends State<_HsvColorDialog> {
             ),
             const SizedBox(height: 12),
             const Text('色相'),
-            Slider(
+            _ScaleSlider(
               value: _hsv.hue,
               max: 360,
               onChanged: (v) => setState(() => _hsv = _hsv.withHue(v)),
             ),
             const Text('饱和度'),
-            Slider(
+            _ScaleSlider(
               value: _hsv.saturation,
               onChanged: (v) => setState(() => _hsv = _hsv.withSaturation(v)),
             ),
             const Text('明度'),
-            Slider(
+            _ScaleSlider(
               value: _hsv.value,
               onChanged: (v) => setState(() => _hsv = _hsv.withValue(v)),
             ),

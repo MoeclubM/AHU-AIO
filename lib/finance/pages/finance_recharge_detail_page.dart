@@ -137,9 +137,9 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
           _client.getFrontInfo(),
           _client.queryRechargeCards(),
         ]);
-        final ecardConfig =
-            jsonDecode(results[0]['data']['getEcardConfig'].toString())
-                as Map<String, dynamic>;
+        final ecardConfig = jsonDecode(
+          results[0]['data']['getEcardConfig'].toString(),
+        ) as Map<String, dynamic>;
         _accounts = _buildRechargeAccounts(
           ((results[1]['data']?['card'] as List?) ?? []).whereType<Map>(),
           ecardConfig['type']?.toString() ?? '0',
@@ -817,10 +817,10 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
     return Scaffold(
       appBar: AdaptiveTopAppBar(title: Text(title)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildError()
-          : RefreshIndicator(
+          : CampusRefresh(
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -930,7 +930,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CampusProgress(strokeWidth: 2),
                     )
                   : const Icon(Icons.payments),
               child: Text(_creating ? '正在下单' : '创建充值订单'),
@@ -965,7 +965,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CampusProgress(strokeWidth: 2),
                     )
                   : const Icon(Icons.receipt_long),
               child: Text(_creating ? '正在下单' : '创建缴费订单'),
@@ -1004,10 +1004,10 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
             padding: const EdgeInsets.only(top: 12),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
+              child: AdaptiveTextButton(
                 onPressed: _sceneBinding ? null : _useBoundScene,
                 icon: const Icon(Icons.bookmark),
-                label: Text('我的$sceneLabel'),
+                child: Text('我的$sceneLabel'),
               ),
             ),
           ),
@@ -1055,7 +1055,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
         if (_thirdLoading)
           const Padding(
             padding: EdgeInsets.only(top: 12),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: CampusProgress()),
           ),
         if (_thirdError != null)
           Padding(
@@ -1075,7 +1075,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
           ),
         if (_thirdInfoRows.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Divider(),
+          const CampusDivider(),
           ..._thirdInfoRows.entries.map((e) => _infoRow(e.key, e.value)),
         ],
       ],
@@ -1137,7 +1137,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: TextField(
+          child: CampusInput(
             controller: _thirdInputController,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
@@ -1169,7 +1169,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
       );
     }
     final label = level['name']?.toString() ?? code;
-    return InkWell(
+    return CampusTap(
       onTap: () => _showThirdOptionSheet(level, options),
       child: InputDecorator(
         decoration: InputDecoration(
@@ -1191,7 +1191,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
     List<Map<String, dynamic>> options,
   ) async {
     final keywordController = TextEditingController();
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showCampusSheet<String>(
       context: context,
       isScrollControlled: true,
       builder: (context) {
@@ -1218,7 +1218,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
+                      CampusInput(
                         controller: keywordController,
                         decoration: const InputDecoration(
                           border: OutlineInputBorder(),
@@ -1232,9 +1232,9 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
                                 ? options
                                 : options
                                       .where(
-                                        (e) => _thirdOptionLabel(
-                                          e,
-                                        ).contains(keyword),
+                                        (e) =>
+                                            _thirdOptionLabel(e)
+                                                .contains(keyword),
                                       )
                                       .toList();
                           });
@@ -1244,10 +1244,11 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
                       Expanded(
                         child: ListView.separated(
                           itemCount: filtered.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          separatorBuilder: (_, _) =>
+                              const CampusDivider(height: 1),
                           itemBuilder: (context, index) {
                             final option = filtered[index];
-                            return ListTile(
+                            return CampusRow(
                               title: Text(_thirdOptionLabel(option)),
                               onTap: () => Navigator.pop(
                                 context,
@@ -1277,7 +1278,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
       widgets.add(
         const Padding(
           padding: EdgeInsets.only(top: 12),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: CampusProgress()),
         ),
       );
     }
@@ -1382,7 +1383,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
         ),
         const SizedBox(height: 8),
         if (_keyboardLoading)
-          const Center(child: CircularProgressIndicator())
+          const Center(child: CampusProgress())
         else ...[
           GridView.count(
             shrinkWrap: true,
@@ -1492,7 +1493,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
       children: [
         Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        TextField(
+        CampusInput(
           controller: _amountController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(
@@ -1508,8 +1509,8 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
             runSpacing: 8,
             children: _amountLayout
                 .map(
-                  (amount) => ActionChip(
-                    label: Text('¥$amount'),
+                  (amount) => CampusChip(
+                    label: '¥$amount',
                     onPressed: () => setState(() {
                       _amountController.text = amount;
                     }),
@@ -1551,7 +1552,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
             ),
             _infoRow('订单号', orderId ?? '-'),
             if (payList.isNotEmpty) ...[
-              const Divider(height: 24),
+              const CampusDivider(height: 24),
               const Text('可用支付方式'),
               const SizedBox(height: 8),
               AdaptiveDropdownFormField<String>(
@@ -1585,7 +1586,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CampusProgress(strokeWidth: 2),
                       )
                     : const Icon(Icons.payment),
                 child: Text(_paying ? '正在提交支付' : '提交支付'),
@@ -1598,7 +1599,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
               ),
             ],
             if (_payStepResponse != null) ...[
-              const Divider(height: 24),
+              const CampusDivider(height: 24),
               _buildPayResponseSummary(),
             ],
           ],
@@ -1756,8 +1757,6 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    campusNotice(context, message);
   }
 }

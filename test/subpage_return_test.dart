@@ -1,8 +1,10 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:ahu_aio/theme_manager.dart';
 import 'package:ahu_aio/main_layout_screen.dart';
 import 'package:ahu_aio/miuix/liquid_glass_layer.dart';
 import 'package:ahu_aio/miuix/miuix_floating_bar.dart';
@@ -17,7 +19,9 @@ void main() {
       'enableBlur': true,
       'enableBottomBarTransparent': true,
       'uiMode': 'miuix',
+      'idToken': 'mock_token',
     });
+    await ThemeManager().loadThemeMode();
     globals.idToken = 'mock_token';
   });
 

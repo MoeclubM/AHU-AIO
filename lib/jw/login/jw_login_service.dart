@@ -1,3 +1,4 @@
+import '../../auth/session_recovery.dart';
 import '../api/jw_api.dart';
 import '../../auth/cas_auth_cache.dart';
 import '../../globals.dart' as globals;
@@ -6,6 +7,7 @@ import '../../globals.dart' as globals;
 class JwLoginService {
   /// 登出
   static Future<void> logout() async {
+    await SessionRecovery.academic.pause();
     final api = JwApi();
     await api.deleteAllCookies();
     await CasAuthCache.clear();

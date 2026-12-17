@@ -92,9 +92,7 @@ Future<void> showUpdateAvailableDialog(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: info.htmlUrl));
               if (ctx.mounted) {
-                ScaffoldMessenger.of(
-                  ctx,
-                ).showSnackBar(const SnackBar(content: Text('已复制 Release 链接')));
+                campusNotice(ctx, '已复制 Release 链接');
               }
             },
             child: const Text('复制链接'),

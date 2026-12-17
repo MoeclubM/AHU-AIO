@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../../globals.dart' as globals;
 import '../../adaptive_ui.dart';
 import '../../adaptive_dropdown.dart';
@@ -52,7 +53,7 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
     });
 
     try {
-      final examsData = await ApiManager.getExamSchedule(globals.idToken!);
+      final examsData = await ApiManager.getExamSchedule(globals.idToken ?? '');
       final exams = examsData.map((data) => ExamInfo.fromJson(data)).toList();
 
       setState(() {
@@ -149,7 +150,7 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
           _buildFilterSection(),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(child: CampusProgress())
                 : _error != null
                 ? _buildErrorWidget()
                 : TabBarView(
@@ -250,9 +251,8 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(
-              context,
-            ).colorScheme.copyWith(primary: Colors.red.shade600),
+            colorScheme: Theme.of(context).colorScheme
+                .copyWith(primary: Colors.red.shade600),
           ),
           child: child!,
         );
@@ -326,7 +326,7 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
       statusIcon = Icons.schedule;
     }
 
-    return Card.filled(
+    return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
         padding: const EdgeInsets.all(16),

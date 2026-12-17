@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../globals.dart' as globals;
 import '../jwapp/login/login_service.dart';
 import '../jw/api/jw_api.dart';
 import '../finance/api/synjones_client.dart';
 import 'cas_auth_cache.dart';
 import 'auth_manager.dart';
+import 'session_recovery.dart';
+import '../jwapp/api/sendrequest.dart';
 import '../adaptive_ui.dart';
 import '../miuix/adaptive_top_app_bar.dart';
 
@@ -41,36 +44,35 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
   Future<void> _checkAndAutoLogin() async {
     final prefs = await SharedPreferences.getInstance();
     final savedUsername = prefs.getString('username') ?? '';
-    final savedPassword = prefs.getString('password') ?? '';
-    final savePassword = prefs.getBool('savePassword') ?? false;
-
-    if (savePassword && savedUsername.isNotEmpty && savedPassword.isNotEmpty) {
-      setState(() {
-        _isSilentLoading = true;
-        _usernameController.text = savedUsername;
-        _passwordController.text = savedPassword;
-        _savePassword = true;
-      });
-      try {
-        await _performUnifiedLogin(savedUsername, savedPassword, true);
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _isSilentLoading = false;
-            _error = '自动登录失败，请手动登录：\n${e.toString()}';
-          });
-        }
-      }
-    } else {
-      if (mounted) {
-        setState(() {
-          _isSilentLoading = false;
-          if (savedUsername.isNotEmpty && _usernameController.text.isEmpty) {
-            _usernameController.text = savedUsername;
-          }
-        });
-      }
+    if (!mounted) return;
+    _usernameController.text = savedUsername;
+    _savePassword = prefs.getBool('savePassword') ?? false;
+    final available = await Future.wait(
+      SessionRecovery.all.map(
+        (recovery) async => await recovery.credentials() != null,
+      ),
+    );
+    if (!mounted) return;
+    if (savedUsername.isEmpty || !available.contains(true)) {
+      setState(() => _isSilentLoading = false);
+      return;
     }
+    // 冷启动也遵守独立密码模式。两条 CAS 恢复经共享队列串行执行。
+    final results = await Future.wait([
+      if (available[0]) restoreMicroLogin(),
+      if (available[1]) JwApi().restoreLogin(),
+      if (available[2]) SynjonesClient().restoreLogin(),
+    ]);
+    if (!mounted) return;
+    if (results.contains(true)) {
+      globals.username = savedUsername;
+      (widget.onLoginSuccess ?? globals.onLoginStateChanged)?.call();
+      return;
+    }
+    setState(() {
+      _isSilentLoading = false;
+      _error = '自动登录未成功。请检查网络、密码或学校要求的额外验证。';
+    });
   }
 
   Future<void> _performUnifiedLogin(
@@ -78,6 +80,20 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
     String password,
     bool savePassword,
   ) async {
+    final existing = await SharedPreferences.getInstance();
+    final previous = existing.getString('username');
+    if (previous != null && previous != username) {
+      // 不把前一个账号的学号、认证 Cookie 或卡片带到新账号。
+      await SessionRecovery.pauseAll();
+      await SynjonesClient().logout();
+      await CasAuthCache.clear();
+      await existing.remove('idToken');
+      await existing.remove('jwStudentNo');
+      globals.idToken = null;
+      globals.jwLoggedIn = false;
+      globals.jwStudentNo = null;
+      JwApi().studentId = null;
+    }
     bool jwappOk = false;
     bool jwOk = false;
     bool financeOk = false;
@@ -136,6 +152,11 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
     // 只要有任意一个登录成功，我们就视账号密码为正确，允许进入，后续如果失效可使用保存的密码静默自动登录
     if (jwappOk || jwOk || financeOk) {
       final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString('username') != username || !savePassword) {
+        for (final platform in CampusService.values) {
+          await prefs.remove('${platform.name}_password');
+        }
+      }
       globals.username = username;
       await prefs.setString('username', username);
       if (savePassword) {
@@ -154,13 +175,10 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
         await prefs.setString('jwStudentNo', globals.jwStudentNo!);
       }
 
+      await SessionRecovery.resumeAll();
       await AuthManager().setBehavior(AuthBehavior.unified);
 
-      globals.onLoginStateChanged?.call();
-
-      if (widget.onLoginSuccess != null) {
-        widget.onLoginSuccess!();
-      }
+      (widget.onLoginSuccess ?? globals.onLoginStateChanged)?.call();
     } else {
       throw StateError(errors.join('\n'));
     }
@@ -215,7 +233,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const CircularProgressIndicator(),
+              const CampusProgress(),
               const SizedBox(height: 24),
               Text(
                 '正在自动登录中...',
@@ -240,17 +258,19 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
       appBar: AdaptiveTopAppBar(title: const Text('安徽大学统一身份认证')),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: AdaptiveCard(
               borderRadius: 24,
               child: Padding(
-                padding: const EdgeInsets.all(32.0),
+                padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(context).width < 360 ? 16 : 24,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    CircleAvatar(
+                    CampusAvatar(
                       radius: 36,
                       backgroundColor: colorScheme.primary.withValues(
                         alpha: 0.1,
@@ -280,7 +300,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
                       ),
                     ),
                     const SizedBox(height: 28),
-                    TextField(
+                    CampusInput(
                       controller: _usernameController,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
@@ -289,7 +309,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    TextField(
+                    CampusInput(
                       controller: _passwordController,
                       obscureText: true,
                       onSubmitted: (_) {
@@ -301,25 +321,12 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    CheckboxListTile(
+                    CampusCheckbox(
+                      title: '保存密码（用于自动登录）',
                       value: _savePassword,
                       onChanged: _isLoading
                           ? null
-                          : (value) => setState(() {
-                              _savePassword = value ?? false;
-                            }),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      title: Text(
-                        '保存密码（用于自动登录）',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                          : (value) => setState(() => _savePassword = value),
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
@@ -353,7 +360,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
                             ? const SizedBox(
                                 height: 20,
                                 width: 20,
-                                child: CircularProgressIndicator(
+                                child: CampusProgress(
                                   strokeWidth: 2.5,
                                   color: Colors.white,
                                 ),

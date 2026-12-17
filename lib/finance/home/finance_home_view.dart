@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../globals.dart' as globals;
 
 import '../../auth/cas_auth_cache.dart';
+import '../../auth/session_recovery.dart';
 import '../finance_balance_sync.dart';
 import '../api/synjones_client.dart';
 import '../../auth/unified_login_page.dart';
@@ -74,15 +76,9 @@ class _FinanceHomePageState extends State<FinanceHomePage>
 
       setState(() => _isLoading = false);
     } catch (e) {
-      final msg = e.toString();
-      final unauthorized =
-          msg.contains('401') || msg.contains('鉴权') || !_client.loggedIn;
-      if (unauthorized) {
-        _client.accessToken = null;
-      }
       if (!mounted) return;
       setState(() {
-        _error = unauthorized ? '登录已过期，请重新登录' : msg;
+        _error = e is SessionExpired ? e.toString() : '一卡通数据加载失败，请检查网络后重试';
         _isLoading = false;
       });
     }
@@ -93,12 +89,13 @@ class _FinanceHomePageState extends State<FinanceHomePage>
       final ok = await showAdaptiveConfirmDialog(
         context: context,
         title: '退出登录',
-        content: const Text('确定要退出当前一卡通账号吗？'),
+        content: const Text('将退出微教务、安大教务和一卡通，并停止自动登录。确定退出吗？'),
         confirmText: '退出登录',
         isDanger: true,
       );
       if (ok != true) return;
     }
+    await SessionRecovery.pauseAll();
     await _client.logout();
     await CasAuthCache.clear();
     globals.jwLoggedIn = false;
@@ -136,10 +133,10 @@ class _FinanceHomePageState extends State<FinanceHomePage>
               ],
             ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CampusProgress())
           : _error != null
           ? _buildError()
-          : RefreshIndicator(
+          : CampusRefresh(
               onRefresh: _loadData,
               child: ListView(
                 padding: adaptivePagePadding(context, horizontal: 16, top: 16),
@@ -160,7 +157,11 @@ class _FinanceHomePageState extends State<FinanceHomePage>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.error_outline, size: 64, color: Colors.red.shade400),
+          Icon(
+            Icons.error_outline,
+            size: 64,
+            color: Theme.of(context).colorScheme.error,
+          ),
           const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -169,8 +170,8 @@ class _FinanceHomePageState extends State<FinanceHomePage>
           const SizedBox(height: 16),
           AdaptivePrimaryButton(
             minimumSize: const Size(120, 40),
-            onPressed: _error == '登录已过期，请重新登录' ? _logout : _loadData,
-            child: Text(_error == '登录已过期，请重新登录' ? '重新登录' : '重试'),
+            onPressed: _loadData,
+            child: const Text('重试'),
           ),
         ],
       ),
@@ -178,15 +179,17 @@ class _FinanceHomePageState extends State<FinanceHomePage>
   }
 
   Widget _buildUserCard() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final name = _userInfo?['name']?.toString() ?? '-';
     return AdaptiveCard(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            CircleAvatar(
+            CampusAvatar(
               radius: 28,
-              backgroundColor: Colors.orange.shade100,
+              backgroundColor: colors.primaryContainer,
               backgroundImage: _userInfo?['avatar'] != null
                   ? NetworkImage(_userInfo!['avatar'])
                   : null,
@@ -196,7 +199,7 @@ class _FinanceHomePageState extends State<FinanceHomePage>
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
-                        color: Colors.orange.shade700,
+                        color: colors.onPrimaryContainer,
                       ),
                     )
                   : null,
@@ -216,7 +219,9 @@ class _FinanceHomePageState extends State<FinanceHomePage>
                   const SizedBox(height: 4),
                   Text(
                     '学号: ${_userInfo?['account']?.toString() ?? '-'}',
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -228,6 +233,8 @@ class _FinanceHomePageState extends State<FinanceHomePage>
   }
 
   Widget _buildBalanceCard() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     var balanceFen = 0;
     var accountLabel = '';
     if (_paymentInfo != null) {
@@ -240,28 +247,34 @@ class _FinanceHomePageState extends State<FinanceHomePage>
     final balanceYuan = (balanceFen / 100).toStringAsFixed(2);
 
     return AdaptiveCard(
-      color: Colors.orange.shade50,
+      color: colors.secondaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             Text(
               accountLabel,
-              style: TextStyle(fontSize: 14, color: Colors.orange.shade800),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: colors.onSecondaryContainer,
+              ),
             ),
             const SizedBox(height: 8),
-            Text(
-              '¥$balanceYuan',
-              style: TextStyle(
-                fontSize: 36,
-                fontWeight: FontWeight.bold,
-                color: Colors.orange.shade900,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '¥$balanceYuan',
+                maxLines: 1,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  color: colors.onSecondaryContainer,
+                ),
               ),
             ),
             const SizedBox(height: 4),
             Text(
               '当前余额',
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSecondaryContainer,
+              ),
             ),
           ],
         ),
@@ -299,12 +312,17 @@ class _FinanceHomePageState extends State<FinanceHomePage>
             ),
             const SizedBox(height: 8),
             if (_cards.isEmpty)
-              Text('暂无校园卡', style: TextStyle(color: Colors.grey.shade600))
+              Text(
+                '暂无校园卡',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
             else
               ..._cards.take(2).map((card) {
                 final balance =
                     ((card['elec_accamt'] as num?)?.toInt() ?? 0) / 100;
-                return ListTile(
+                return CampusRow(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.credit_card),
                   title: Text(

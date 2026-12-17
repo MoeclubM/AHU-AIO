@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
@@ -236,27 +237,24 @@ void main() {
       service.dispose();
     });
 
-    test(
-      'checkForUpdate returns null for local debug current version on same base',
-      () async {
-        final mockClient = http_testing.MockClient((req) async {
-          return http.Response(
-            jsonEncode({
-              'tag_name': 'v1.0.9',
-              'body': 'Release notes',
-              'assets': [],
-            }),
-            200,
-          );
-        });
-        final service = GitHubUpdateService(
-          client: mockClient,
-          currentVersionOverride: '1.0.9-debug.deadbee',
+    test('checkForUpdate returns null for local debug current version on same base', () async {
+      final mockClient = http_testing.MockClient((req) async {
+        return http.Response(
+          jsonEncode({
+            'tag_name': 'v1.0.9',
+            'body': 'Release notes',
+            'assets': [],
+          }),
+          200,
         );
-        expect(await service.checkForUpdate(), isNull);
-        service.dispose();
-      },
-    );
+      });
+      final service = GitHubUpdateService(
+        client: mockClient,
+        currentVersionOverride: '1.0.9-debug.deadbee',
+      );
+      expect(await service.checkForUpdate(), isNull);
+      service.dispose();
+    });
 
     test('currentVersionString uses injected override', () async {
       final service = GitHubUpdateService(

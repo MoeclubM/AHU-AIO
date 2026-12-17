@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../../theme_manager.dart';
@@ -8,10 +9,12 @@ import '../pages/finance_recharge_page.dart';
 
 class FinanceMainTabs extends StatefulWidget {
   final bool isActive;
+  final PreferredSizeWidget? sectionTabs;
   final PageController pageController;
   const FinanceMainTabs({
     super.key,
     this.isActive = false,
+    this.sectionTabs,
     required this.pageController,
   });
 
@@ -66,6 +69,7 @@ class _FinanceMainTabsState extends State<FinanceMainTabs>
     return Scaffold(
       appBar: showTitle
           ? AdaptiveTopAppBar(
+              bottom: widget.sectionTabs,
               title: const Text('一卡通系统'),
               actions: [
                 if (_currentPage == 2)
@@ -89,15 +93,22 @@ class _FinanceMainTabsState extends State<FinanceMainTabs>
       body: SafeArea(
         top: !showTitle,
         bottom: false,
-        child: PageView(
-          physics: const NeverScrollableScrollPhysics(
-            parent: BouncingScrollPhysics(),
-          ),
-          controller: widget.pageController,
+        child: Column(
           children: [
-            FinanceHomePage(embed: true),
-            FinancePayCodePage(embed: true),
-            FinanceRechargePage(embed: true),
+            if (!showTitle && widget.sectionTabs != null) widget.sectionTabs!,
+            Expanded(
+              child: PageView(
+                physics: const NeverScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                controller: widget.pageController,
+                children: [
+                  FinanceHomePage(embed: true),
+                  FinancePayCodePage(embed: true),
+                  FinanceRechargePage(embed: true),
+                ],
+              ),
+            ),
           ],
         ),
       ),

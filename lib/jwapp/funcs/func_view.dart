@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../features/grades_view.dart';
@@ -62,20 +63,10 @@ class FuncPage extends StatelessWidget {
 
   void _handleFeatureTap(BuildContext context, Feature feature) {
     if (feature.isComingSoon) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline, color: Colors.white),
-              const SizedBox(width: 8),
-              Text('${feature.title}功能正在开发中...'),
-            ],
-          ),
-          backgroundColor: Colors.blue.shade600,
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
+      campusNotice(
+        context,
+        '${feature.title}功能正在开发中...',
+        duration: const Duration(seconds: 2),
       );
     } else {
       // 根据功能标题导航到对应页面
@@ -93,22 +84,10 @@ class FuncPage extends StatelessWidget {
           );
           break;
         default:
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  const Icon(Icons.info_outline, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Text('正在打开${feature.title}...'),
-                ],
-              ),
-              backgroundColor: Colors.green.shade600,
-              duration: const Duration(seconds: 1),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
+          campusNotice(
+            context,
+            '正在打开${feature.title}...',
+            duration: const Duration(seconds: 1),
           );
       }
     }

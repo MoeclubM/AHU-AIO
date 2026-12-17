@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../globals.dart' as globals;
 import '../jwapp/login/login_service.dart';
 import '../jw/api/jw_api.dart';
 import '../finance/api/synjones_client.dart';
 import 'cas_auth_cache.dart';
+import 'session_recovery.dart';
 
 /// 密码认证行为模式。
 enum AuthBehavior {
@@ -61,6 +63,7 @@ class AuthManager extends ChangeNotifier {
       final p = prefs.getString('jwapp_password');
       if (p != null && p.isNotEmpty) return p;
     }
+    if (prefs.getBool('savePassword') == false) return null;
     return prefs.getString('password');
   }
 
@@ -71,6 +74,7 @@ class AuthManager extends ChangeNotifier {
       final p = prefs.getString('jw_password');
       if (p != null && p.isNotEmpty) return p;
     }
+    if (prefs.getBool('savePassword') == false) return null;
     return prefs.getString('password');
   }
 
@@ -81,6 +85,7 @@ class AuthManager extends ChangeNotifier {
       final p = prefs.getString('finance_password');
       if (p != null && p.isNotEmpty) return p;
     }
+    if (prefs.getBool('savePassword') == false) return null;
     return prefs.getString('password');
   }
 
@@ -90,12 +95,15 @@ class AuthManager extends ChangeNotifier {
     switch (platform) {
       case 'jwapp':
         await prefs.setString('jwapp_password', password);
+        await SessionRecovery.micro.resume();
         break;
       case 'jw':
         await prefs.setString('jw_password', password);
+        await SessionRecovery.academic.resume();
         break;
       case 'finance':
         await prefs.setString('finance_password', password);
+        await SessionRecovery.card.resume();
         break;
     }
     notifyListeners();
@@ -111,12 +119,24 @@ class AuthManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  // 高级设置可以补填缺失的认证账号，但不能将原账号的密码、卡片或
+  // 会话直接转给另一个账号。改用别的账号需要先明确退出原账号。
+  static const differentAccount = '更换账号前请先退出原账号';
+  static Future<bool> belongsToActiveAccount(String username) async {
+    final prefs = await SharedPreferences.getInstance();
+    final previous = prefs.getString('username')?.trim() ?? '';
+    return previous.isEmpty ||
+        previous == username ||
+        previous == prefs.getString('jwStudentNo');
+  }
+
   /// 单独验证微教务密码并保存生效
   /// 返回 null 表示验证成功，返回字符串表示失败原因
   Future<String?> verifyJwapp({
     required String username,
     required String password,
   }) async {
+    if (!await belongsToActiveAccount(username)) return differentAccount;
     try {
       final token = await LoginService.login(
         username: username,
@@ -129,6 +149,7 @@ class AuthManager extends ChangeNotifier {
         await prefs.setString('idToken', token);
         await prefs.setString('username', username);
         await prefs.setString('jwapp_password', password);
+        await SessionRecovery.micro.resume();
         globals.onLoginStateChanged?.call();
         notifyListeners();
         return null;
@@ -145,6 +166,7 @@ class AuthManager extends ChangeNotifier {
     required String username,
     required String password,
   }) async {
+    if (!await belongsToActiveAccount(username)) return differentAccount;
     try {
       final jwApi = JwApi();
       await jwApi.loginWithCas(
@@ -162,6 +184,7 @@ class AuthManager extends ChangeNotifier {
         await prefs.setString('jwStudentNo', jwApi.studentId!);
       }
       await prefs.setString('jw_password', password);
+      await SessionRecovery.academic.resume();
       globals.onLoginStateChanged?.call();
       notifyListeners();
       return null;
@@ -175,6 +198,7 @@ class AuthManager extends ChangeNotifier {
     required String username,
     required String password,
   }) async {
+    if (!await belongsToActiveAccount(username)) return differentAccount;
     try {
       final client = SynjonesClient();
       final result = await client.casLoginNative(
@@ -188,6 +212,7 @@ class AuthManager extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('username', username);
         await prefs.setString('finance_password', password);
+        await SessionRecovery.card.resume();
         globals.onLoginStateChanged?.call();
         notifyListeners();
         return null;
@@ -221,6 +246,18 @@ class AuthManager extends ChangeNotifier {
         jwapp: emptyUserRes,
         jw: emptyUserRes,
         finance: emptyUserRes,
+      );
+    }
+
+    if (!await belongsToActiveAccount(username)) {
+      const blocked = PlatformLoginResult(
+        success: false,
+        message: differentAccount,
+      );
+      return const AllPlatformsLoginResult(
+        jwapp: blocked,
+        jw: blocked,
+        finance: blocked,
       );
     }
 
@@ -323,6 +360,9 @@ class AuthManager extends ChangeNotifier {
       }
     }
 
+    if (jwappResult.success) await SessionRecovery.micro.resume();
+    if (jwResult.success) await SessionRecovery.academic.resume();
+    if (financeResult.success) await SessionRecovery.card.resume();
     globals.onLoginStateChanged?.call();
     notifyListeners();
 

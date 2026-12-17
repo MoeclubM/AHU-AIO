@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
 import '../../adaptive_ui.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../utils/jw_webview_auth.dart';
+import '../api/jw_api.dart';
 
 /// 通用 WebView 页面，共享 Dio 的认证 cookies
 class JwWebViewPage extends StatefulWidget {
@@ -21,6 +23,7 @@ class _JwWebViewPageState extends State<JwWebViewPage> {
   String? _errorMsg;
   InAppWebViewController? _controller;
   int _authRetryCount = 0;
+  bool _restoring = false;
   int _blankRetryCount = 0;
 
   @override
@@ -38,19 +41,28 @@ class _JwWebViewPageState extends State<JwWebViewPage> {
 
   Future<void> _handlePossibleAuthExpiry(String? currentUrl) async {
     if (!JwWebViewAuth.isLoginRedirect(currentUrl, widget.url)) return;
-    if (_authRetryCount >= 1) {
-      if (mounted) {
-        setState(() {
-          _hasError = true;
-          _errorMsg = '登录已过期，请返回重新登录教务系统';
-        });
+    if (_restoring) return;
+    _restoring = true;
+    try {
+      if (_authRetryCount++ == 0 && await JwApi().restoreLogin() && mounted) {
+        await JwWebViewAuth.syncCookies(widget.url);
+        if (!mounted) return;
+        await _controller?.loadUrl(
+          urlRequest: URLRequest(url: WebUri(widget.url)),
+        );
+        return;
       }
-      return;
+    } catch (_) {
+      // 显示可恢复提示，不把含票据的 URL 放到界面。
+    } finally {
+      _restoring = false;
     }
-
-    _authRetryCount++;
-    await JwWebViewAuth.syncCookies(widget.url);
-    await _controller?.loadUrl(urlRequest: URLRequest(url: WebUri(widget.url)));
+    if (mounted) {
+      setState(() {
+        _hasError = true;
+        _errorMsg = '教务登录已过期，请检查保存的密码或完成学校验证';
+      });
+    }
   }
 
   /// 检测页面是否白屏（SPA 渲染失败 / 空内容），并自动重试一次。
@@ -210,7 +222,7 @@ class _JwWebViewPageState extends State<JwWebViewPage> {
                   ),
               ],
             )
-          : const Center(child: CircularProgressIndicator()),
+          : const Center(child: CampusProgress()),
     );
   }
 }

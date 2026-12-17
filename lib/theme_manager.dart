@@ -21,17 +21,19 @@ enum ColorMode {
   bool get isMonet => this == ColorMode.monet;
 }
 
-/// 界面风格模式，参考 SukiSU Ultra 的 UiMode。
+/// 风格名是持久化标识，不能使用枚举顺序。
 enum UiMode {
-  miuix, // Miuix 风格（默认）
-  material3; // Material 3 风格
+  prism('Prism UI'),
+  miuix('Miuix'),
+  material3('Material 3');
 
-  static UiMode fromValue(String v) =>
-      v == 'material3' ? UiMode.material3 : UiMode.miuix;
-
-  String get value => this == UiMode.material3 ? 'material3' : 'miuix';
-
-  String get displayName => this == UiMode.material3 ? 'Material 3' : 'Miuix';
+  const UiMode(this.displayName);
+  final String displayName;
+  String get value => name;
+  static UiMode fromValue(String? value) => UiMode.values.firstWhere(
+    (mode) => mode.name == value,
+    orElse: () => UiMode.prism,
+  );
 }
 
 /// Material 3 调色板风格（对应 Flutter 的 [DynamicSchemeVariant]）。
@@ -114,11 +116,12 @@ class ThemeManager extends ChangeNotifier {
 
   ColorMode _colorMode = ColorMode.system;
   Color _keyColor = const Color(0xFF3482FF);
-  UiMode _uiMode = UiMode.miuix;
+  UiMode _uiMode = UiMode.prism;
   PaletteStyle _paletteStyle = PaletteStyle.tonalSpot;
   double _uiScale = 1.0;
   bool _predictiveBack = false;
   bool _enableBlur = true;
+  bool _prismGlass = true;
   bool _enableLiquidGlass = true;
   bool _enableBottomBarTransparent = true;
   bool _showAppBarTitle = true; // 默认开启
@@ -134,10 +137,12 @@ class ThemeManager extends ChangeNotifier {
   /// 是否启用 Android 预测性返回手势（仅 Android 生效）。
   bool get predictiveBack => _predictiveBack;
   bool get enableBlur => _enableBlur;
+  bool get prismGlass => _prismGlass;
   bool get enableLiquidGlass => _enableLiquidGlass;
   bool get enableBottomBarTransparent => _enableBottomBarTransparent;
   bool get showAppBarTitle => _showAppBarTitle;
 
+  bool get isPrism => _uiMode == UiMode.prism;
   bool get isMiuix => _uiMode == UiMode.miuix;
   bool get isMaterial3 => _uiMode == UiMode.material3;
 
@@ -241,6 +246,13 @@ class ThemeManager extends ChangeNotifier {
     await prefs.setBool('predictiveBack', value);
   }
 
+  Future<void> setPrismGlass(bool value) async {
+    _prismGlass = value;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('prismGlass', value);
+  }
+
   Future<void> setEnableBlur(bool value) async {
     _enableBlur = value;
     notifyListeners();
@@ -297,10 +309,7 @@ class ThemeManager extends ChangeNotifier {
     if (keyVal != null) {
       _keyColor = Color(keyVal);
     }
-    final uiModeVal = prefs.getString('uiMode');
-    if (uiModeVal != null) {
-      _uiMode = UiMode.fromValue(uiModeVal);
-    }
+    _uiMode = UiMode.fromValue(prefs.getString('uiMode'));
     final paletteVal = prefs.getInt('paletteStyle');
     if (paletteVal != null) {
       _paletteStyle = PaletteStyle.fromValue(paletteVal);
@@ -308,6 +317,7 @@ class ThemeManager extends ChangeNotifier {
     _uiScale = (prefs.getDouble('uiScale') ?? 1.0).clamp(0.85, 1.30);
     _predictiveBack = prefs.getBool('predictiveBack') ?? false;
     _enableBlur = prefs.getBool('enableBlur') ?? true;
+    _prismGlass = prefs.getBool('prismGlass') ?? true;
     _enableLiquidGlass = prefs.getBool('enableLiquidGlass') ?? true;
     _enableBottomBarTransparent =
         prefs.getBool('enableBottomBarTransparent') ?? true;
