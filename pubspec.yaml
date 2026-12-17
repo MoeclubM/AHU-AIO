@@ -47,7 +47,9 @@ dependencies:
   shared_preferences: ^2.5.6
   provider: ^6.1.6
   webview_flutter_android: ^4.13.0
-  flutter_inappwebview: ^6.1.5
+  # Keep the existing desktop platform set; Android beta.3 carries the AGP 9 R8 fix.
+  flutter_inappwebview: 6.2.0-beta.2
+  flutter_inappwebview_android: 1.2.0-beta.3
   path_provider: ^2.1.6
   material_color_utilities: ^0.13.0
   dynamic_color: ^1.9.0
