@@ -69,7 +69,8 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '17'
+          # AGP 9.3 lint uses JDK 21 APIs; app bytecode still targets Java 17.
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
