@@ -23,3 +23,29 @@ plugins {
 }
 
 include ":app"
+
+// Backport upstream AGP 9 compatibility to the locked stable WebView plugin.
+// Keep Pub's shared cache untouched and keep the stable WebView runtime on all platforms.
+def webViewAndroid = findProject(":flutter_inappwebview_android")
+if (webViewAndroid != null && webViewAndroid.projectDir.parentFile.name == "flutter_inappwebview_android-1.1.3") {
+    def originalDir = webViewAndroid.projectDir
+    def originalBuild = new File(originalDir, "build.gradle").getText("UTF-8")
+    def obsolete = "getDefaultProguardFile('proguard-android.txt')"
+    def supported = "getDefaultProguardFile('proguard-android-optimize.txt')"
+    if (originalBuild.contains(obsolete)) {
+        def patchedDir = new File(settingsDir, ".gradle/ahu-webview-compat/1.1.3")
+        new groovy.ant.AntBuilder().copy(todir: patchedDir, overwrite: false) {
+            fileset(dir: originalDir) {
+                include(name: "src/**")
+                include(name: "gradle.properties")
+                include(name: "proguard-rules.pro")
+            }
+        }
+        def patchedBuild = new File(patchedDir, "build.gradle")
+        def patchedText = originalBuild.replace(obsolete, supported)
+        if (!patchedBuild.exists() || patchedBuild.getText("UTF-8") != patchedText) {
+            patchedBuild.setText(patchedText, "UTF-8")
+        }
+        webViewAndroid.projectDir = patchedDir
+    }
+}
