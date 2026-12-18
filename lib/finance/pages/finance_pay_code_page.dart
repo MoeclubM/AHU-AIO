@@ -212,18 +212,18 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
         error: _error,
         onRetry: _load,
         ready: (context) => CampusRefresh(
-              onRefresh: _refreshCode,
-              child: ListView(
-                padding: adaptivePagePadding(context, horizontal: 16, top: 12),
-                children: [
-                  _buildOneCodeCard(),
-                  if (_payments.length > 1) ...[
-                    const SizedBox(height: 16),
-                    _buildPaymentCard(),
-                  ],
-                ],
-              ),
-            ),
+          onRefresh: _refreshCode,
+          child: ListView(
+            padding: adaptivePagePadding(context, horizontal: 16, top: 12),
+            children: [
+              _buildOneCodeCard(),
+              if (_payments.length > 1) ...[
+                const SizedBox(height: 16),
+                _buildPaymentCard(),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
