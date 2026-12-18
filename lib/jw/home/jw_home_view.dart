@@ -18,6 +18,7 @@ import '../pages/jw_precaution_page.dart';
 import '../pages/jw_course_select_page.dart';
 import '../pages/jw_notice_page.dart';
 import '../../adaptive_ui.dart';
+import '../../design/prism_dashboard.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 
 /// 新教务系统首页
@@ -155,6 +156,7 @@ class _JwHomePageState extends State<JwHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     // 有缓存时即使 _error != null 也展示缓存 + 顶栏横幅，而非全屏错误
+    final prism = isPrismUi();
     final hasData = _teachWeek != null || _notices != null;
     final showCachedBanner = _isCached && _error != null && hasData;
     final showFullscreenError = _error != null && !hasData && !_isLoading;
@@ -190,19 +192,57 @@ class _JwHomePageState extends State<JwHomePage>
             )
           : CampusRefresh(
               onRefresh: _loadData,
-              child: ListView(
-                padding: adaptivePagePadding(context, horizontal: 16, top: 16),
-                children: [
-                  if (showCachedBanner) _buildCacheBanner(),
-                  if (showCachedBanner) const SizedBox(height: 12),
-                  _buildTeachWeekCard(),
-                  const SizedBox(height: 16),
-                  _buildNoticeCard(),
-                  const SizedBox(height: 16),
-                  _buildFeatureGrid(),
-                ],
-              ),
+              child: prism
+                  ? PrismPageFrame(
+                      child: _buildDashboard(context, showCachedBanner),
+                    )
+                  : ListView(
+                      padding: adaptivePagePadding(
+                        context,
+                        horizontal: 16,
+                        top: 16,
+                      ),
+                      children: [
+                        if (showCachedBanner) _buildCacheBanner(),
+                        if (showCachedBanner) const SizedBox(height: 12),
+                        _buildTeachWeekCard(),
+                        const SizedBox(height: 16),
+                        _buildNoticeCard(),
+                        const SizedBox(height: 16),
+                        _buildFeatureGrid(),
+                      ],
+                    ),
             ),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context, bool showCachedBanner) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: CampusPrismLayout.padding(context),
+      children: [
+        const PrismOverviewCard(
+          label: '校园学习',
+          title: '安大教务',
+          description: '教学周、通知和常用教务入口。',
+          icon: Icons.school_outlined,
+        ),
+        const SizedBox(height: CampusPrismLayout.gap),
+        if (showCachedBanner) ...[
+          _buildCacheBanner(),
+          const SizedBox(height: CampusPrismLayout.gap),
+        ],
+        if (_teachWeek != null)
+          PrismDashboardPair(
+            first: _buildTeachWeekCard(),
+            second: _buildNoticeCard(),
+          )
+        else
+          _buildNoticeCard(),
+        const SizedBox(height: CampusPrismLayout.gap),
+        const AdaptiveSectionTitle('教务工具'),
+        _buildFeatureGrid(),
+      ],
     );
   }
 
@@ -368,6 +408,40 @@ class _JwHomePageState extends State<JwHomePage>
         );
       }),
     ];
+
+    if (isPrismUi()) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 10.0;
+          final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
+          final count = largeText
+              ? 1
+              : constraints.maxWidth >= 680
+              ? 3
+              : 2;
+          final width = (constraints.maxWidth - gap * (count - 1)) / count;
+          final colors = Theme.of(context).colorScheme;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final feature in features)
+                SizedBox(
+                  width: width,
+                  child: AdaptiveCard(
+                    child: CampusRow(
+                      leading: Icon(feature.icon, color: colors.primary),
+                      title: Text(feature.title),
+                      trailing: const Icon(Icons.chevron_right, size: 18),
+                      onTap: feature.onTap,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+    }
 
     return GridView.builder(
       shrinkWrap: true,

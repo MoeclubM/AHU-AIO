@@ -10,6 +10,7 @@ import '../api/synjones_client.dart';
 import '../../auth/unified_login_page.dart';
 import '../pages/finance_cards_page.dart';
 import '../../adaptive_ui.dart';
+import '../../design/prism_dashboard.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 
 /// 一卡通首页 — 原生展示余额、一码通入口、电子卡与更多功能。
@@ -115,6 +116,7 @@ class _FinanceHomePageState extends State<FinanceHomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final prism = isPrismUi();
     return Scaffold(
       appBar: widget.embed
           ? null
@@ -138,17 +140,45 @@ class _FinanceHomePageState extends State<FinanceHomePage>
           ? _buildError()
           : CampusRefresh(
               onRefresh: _loadData,
-              child: ListView(
-                padding: adaptivePagePadding(context, horizontal: 16, top: 16),
-                children: [
-                  _buildUserCard(),
-                  const SizedBox(height: 16),
-                  _buildBalanceCard(),
-                  const SizedBox(height: 16),
-                  _buildCardsPreview(),
-                ],
-              ),
+              child: prism
+                  ? PrismPageFrame(child: _buildDashboard(context))
+                  : ListView(
+                      padding: adaptivePagePadding(
+                        context,
+                        horizontal: 16,
+                        top: 16,
+                      ),
+                      children: [
+                        _buildUserCard(),
+                        const SizedBox(height: 16),
+                        _buildBalanceCard(),
+                        const SizedBox(height: 16),
+                        _buildCardsPreview(),
+                      ],
+                    ),
             ),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: CampusPrismLayout.padding(context),
+      children: [
+        const PrismOverviewCard(
+          label: '校园服务',
+          title: '一卡通',
+          description: '查余额、看卡片，也可切换到一码通或充值缴费。',
+          icon: Icons.credit_card_outlined,
+        ),
+        const SizedBox(height: CampusPrismLayout.gap),
+        PrismDashboardPair(
+          first: _buildBalanceCard(),
+          second: _buildUserCard(),
+        ),
+        const SizedBox(height: CampusPrismLayout.gap),
+        _buildCardsPreview(),
+      ],
     );
   }
 

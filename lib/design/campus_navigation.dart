@@ -61,49 +61,67 @@ class _CampusNavigationState extends State<CampusNavigation> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isPrism = widget.mode == UiMode.prism;
-    final wide = size.width >= 600 && size.height >= 360;
+    final wide = size.width >= (isPrism ? 720 : 600) && size.height >= 360;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final index = widget.selected;
     final onSelected = widget.onSelected;
-    final extended = _expanded ?? size.width >= 900;
+    final extended = _expanded ?? size.width >= 1000;
+    final colors = isPrism ? prism.Theme.of(context).colorScheme : null;
     return Scaffold(
-      body: Row(
-        children: [
-          if (wide)
-            if (isPrism)
-              SafeArea(
-                right: false,
-                child: prism.NavigationSidebar(
+      backgroundColor: colors == null
+          ? null
+          : prism.SurfaceLevel.page.colorOf(colors),
+      body: FocusTraversalGroup(
+        child: Row(
+          children: [
+            if (wide)
+              if (isPrism)
+                ColoredBox(
+                  color: prism.SurfaceLevel.card.colorOf(colors!),
+                  child: SafeArea(
+                    right: false,
+                    child: prism.NavigationSidebar(
+                      destinations: [
+                        for (final (i, label) in labels.indexed)
+                          prism.SidebarDestination(
+                            glyph: _glyphs[i],
+                            label: label,
+                          ),
+                      ],
+                      selectedIndex: index,
+                      expanded: extended,
+                      onSelected: onSelected,
+                      onToggle: () => setState(() => _expanded = !extended),
+                    ),
+                  ),
+                )
+              else
+                NavigationRail(
+                  extended: size.width >= 1000,
+                  scrollable: true,
+                  labelType: size.width >= 1000
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
+                  selectedIndex: index,
+                  onDestinationSelected: onSelected,
                   destinations: [
                     for (final (i, label) in labels.indexed)
-                      prism.SidebarDestination(glyph: _glyphs[i], label: label),
+                      NavigationRailDestination(
+                        icon: Icon(icons[i]),
+                        selectedIcon: Icon(active[i]),
+                        label: Text(label),
+                      ),
                   ],
-                  selectedIndex: index,
-                  expanded: extended,
-                  onSelected: onSelected,
-                  onToggle: () => setState(() => _expanded = !extended),
                 ),
-              )
-            else
-              NavigationRail(
-                extended: size.width >= 1000,
-                scrollable: true,
-                labelType: size.width >= 1000
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.all,
-                selectedIndex: index,
-                onDestinationSelected: onSelected,
-                destinations: [
-                  for (final (i, label) in labels.indexed)
-                    NavigationRailDestination(
-                      icon: Icon(icons[i]),
-                      selectedIcon: Icon(active[i]),
-                      label: Text(label),
-                    ),
-                ],
+            if (wide && isPrism)
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: colors!.outlineVariant,
               ),
-          Expanded(child: widget.child),
-        ],
+            Expanded(child: widget.child),
+          ],
+        ),
       ),
       bottomNavigationBar: wide || keyboard
           ? null

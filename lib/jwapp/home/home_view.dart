@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'home_service.dart';
 import '../../adaptive_ui.dart';
+import '../../design/prism_dashboard.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 
 class HomePage extends StatefulWidget {
@@ -132,7 +133,7 @@ class _HomePageState extends State<HomePage>
                 );
               }
 
-              return Column(
+              final content = Column(
                 children: [
                   if (widget.embed)
                     const AdaptiveTabBar(
@@ -163,6 +164,7 @@ class _HomePageState extends State<HomePage>
                   ),
                 ],
               );
+              return isPrismUi() ? PrismPageFrame(child: content) : content;
             },
           ),
         ),
@@ -172,6 +174,24 @@ class _HomePageState extends State<HomePage>
 
   Widget _buildDateSelector(HomePageLogic logic) {
     final theme = Theme.of(context);
+    if (isPrismUi() &&
+        MediaQuery.sizeOf(context).height >= 640 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 19) {
+      final gutter = CampusPrismLayout.gutter(MediaQuery.sizeOf(context).width);
+      return CampusTap(
+        onTap: () => _selectDate(context, logic),
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 10),
+          child: PrismOverviewCard(
+            label: '微教务 · 日程',
+            title: _formatSelectedDate(),
+            description: '轻点切换日期',
+            icon: Icons.calendar_month_outlined,
+          ),
+        ),
+      );
+    }
 
     return AdaptiveCard(
       margin: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 8.0),

@@ -94,6 +94,9 @@ prism.ThemeData prismData(Color seed, Brightness brightness, bool amoled) {
         ? scheme.copyWith(
             surface: Colors.black,
             surfaceContainerLowest: Colors.black,
+            surfaceContainerLow: const Color(0xff101114),
+            surfaceContainer: const Color(0xff18191d),
+            surfaceContainerHigh: const Color(0xff202126),
           )
         : scheme,
   );

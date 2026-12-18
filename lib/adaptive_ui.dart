@@ -57,14 +57,17 @@ class AdaptiveSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     if (isPrismUi()) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-        child: Text(
-          title,
-          style: prism.AppTextStyle.footnote
-              .of(context)
-              .copyWith(
-                color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+        padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+        child: Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: prism.AppTextStyle.body
+                .of(context, emphasized: true)
+                .copyWith(
+                  color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
         ),
       );
     }
