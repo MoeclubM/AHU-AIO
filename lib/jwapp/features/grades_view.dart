@@ -1,4 +1,7 @@
 // ignore_for_file: unused_field, unused_local_variable
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api/getgrades.dart';
@@ -99,7 +102,7 @@ class _GradesPageState extends State<GradesPage>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(title: const Text('成绩查询')),
@@ -116,38 +119,12 @@ class _GradesPageState extends State<GradesPage>
     );
   }
 
-  Widget _buildErrorWidget() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 64, color: Colors.red.shade400),
-          const SizedBox(height: 16),
-          Text(
-            '加载失败',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.red.shade600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 24),
-          AdaptivePrimaryButton(
-            minimumSize: const Size(120, 40),
-            onPressed: _loadGrades,
-            icon: const Icon(Icons.refresh),
-            child: const Text('重试'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildErrorWidget() => CampusStatusPanel(
+    title: '无法载入成绩',
+    detail: _error,
+    isError: true,
+    onRetry: _loadGrades,
+  );
 
   Widget _buildSemesterFilter() {
     return AdaptiveCard(

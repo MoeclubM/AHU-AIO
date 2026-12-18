@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -413,7 +415,7 @@ class _JlbLockerPageState extends State<JlbLockerPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(
         title: const Text('近邻宝快递柜助手'),
         actions: [

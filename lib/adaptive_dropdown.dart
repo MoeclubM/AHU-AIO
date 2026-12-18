@@ -1,11 +1,4 @@
-/// 下拉选择：Flutter 的 `DropdownButton` / `DropdownButtonFormField` 属于
-/// Material 2 时代组件，从未升级到 M3，所以**两种模式下都会渲染成 MD2**。
-/// 这里按风格各给一套实现，替换掉它们：
-///
-/// - **Miuix**：自研专属弹簧弹出动效（弹性缩放 0.82->1.0 + 渐变 + 箭头翻转），
-///   `surfaceContainer` 卡片式菜单 + squircle 圆角，选中项打勾，条目按下即时高光；
-/// - **Material 3**：`MenuAnchor` + `MenuItemButton`，完全用框架的 M3 菜单
-///   默认样式（容器色、圆角、状态层都由主题决定），触发器用 `InkWell`。
+/// Dropdown selection using the app's Prism popups or Miuix anchored menus.
 library;
 
 import 'dart:math' as math;
@@ -184,36 +177,8 @@ class _AdaptiveDropdownState<T> extends State<AdaptiveDropdown<T>> {
         ),
       );
     }
-    if (miuix) {
-      if (!_enabled) return trigger;
-      return MiuixNoRipple(onTap: _openMiuixMenu, child: trigger);
-    }
-
-    // Material 3 模式：采用标准 MenuAnchor
-    final Widget menuAnchor = MenuAnchor(
-      menuChildren: <Widget>[
-        for (final AdaptiveDropdownItem<T> item in widget.items)
-          MenuItemButton(
-            onPressed: _enabled ? () => widget.onChanged!(item.value) : null,
-            leadingIcon: item.value == widget.value
-                ? const Icon(Icons.check, size: 20)
-                : const SizedBox(width: 20),
-            child: Text(item.label, style: item.labelStyle),
-          ),
-      ],
-      builder:
-          (BuildContext context, MenuController controller, Widget? child) {
-            if (!_enabled) return trigger;
-            return InkWell(
-              onTap: () =>
-                  controller.isOpen ? controller.close() : controller.open(),
-              child: trigger,
-            );
-          },
-    );
-    return widget.isExpanded
-        ? SizedBox(width: double.infinity, child: menuAnchor)
-        : menuAnchor;
+    if (!_enabled) return trigger;
+    return MiuixNoRipple(onTap: _openMiuixMenu, child: trigger);
   }
 }
 

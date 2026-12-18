@@ -1,3 +1,6 @@
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../adaptive_ui.dart';
@@ -76,7 +79,7 @@ class _JwNoticePageState extends State<JwNoticePage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(
@@ -227,37 +230,12 @@ class _JwNoticePageState extends State<JwNoticePage>
     );
   }
 
-  Widget _buildErrorWidget() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 64, color: Colors.red.shade400),
-          const SizedBox(height: 16),
-          Text(
-            '加载失败',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.red.shade600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 16),
-          AdaptivePrimaryButton(
-            minimumSize: const Size(120, 40),
-            onPressed: _loadNotices,
-            child: const Text('重试'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildErrorWidget() => CampusStatusPanel(
+    title: '无法载入教务通知',
+    detail: _error,
+    isError: true,
+    onRetry: _loadNotices,
+  );
 
   void _showNoticeDetail(Map<String, dynamic> notice) {
     final title = notice['title']?.toString() ?? '无标题';

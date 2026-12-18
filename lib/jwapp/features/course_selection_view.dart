@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../globals.dart' as globals;
@@ -172,7 +174,7 @@ class _CourseSelectionPageState extends State<CourseSelectionPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(
         title: const Text('选课系统'),
         bottom: AdaptiveTabBar(

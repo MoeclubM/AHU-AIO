@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -161,7 +163,7 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(

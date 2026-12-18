@@ -1,3 +1,5 @@
+import '../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -228,7 +230,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
     final colorScheme = theme.colorScheme;
 
     if (_isSilentLoading) {
-      return Scaffold(
+      return CampusScaffold(
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -254,7 +256,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
       );
     }
 
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(title: const Text('安徽大学统一身份认证')),
       body: Center(
         child: SingleChildScrollView(
@@ -312,6 +314,7 @@ class _UnifiedLoginPageState extends State<UnifiedLoginPage> {
                     CampusInput(
                       controller: _passwordController,
                       obscureText: true,
+                      textInputAction: TextInputAction.done,
                       onSubmitted: (_) {
                         if (!_isLoading) _handleLogin();
                       },

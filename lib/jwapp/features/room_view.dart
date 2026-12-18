@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -230,7 +232,7 @@ class _RoomPageState extends State<RoomPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(

@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'theme_manager.dart';
 import 'design/campus_theme.dart';
+import 'design/campus_scaffold.dart';
 import 'auth/auth_manager.dart';
 import 'miuix/liquid_glass_layer.dart';
 import 'miuix/miuix_theme.dart';
@@ -57,35 +58,11 @@ class MyApp extends StatelessWidget {
                 Brightness.dark,
                 themeManager.isAmoled,
               );
-            } else if (themeManager.isMiuix) {
+            } else {
               light = miuixLightTheme(keyColor: effectiveKeyColor);
               dark = themeManager.isAmoled
                   ? miuixAmoledTheme(keyColor: effectiveKeyColor)
                   : miuixDarkTheme(keyColor: effectiveKeyColor);
-            } else {
-              if (themeManager.colorMode == ColorMode.monet &&
-                  lightDynamic != null &&
-                  darkDynamic != null) {
-                // 动态取色：只换 ColorScheme，其余全部走框架默认。
-                light = ThemeData(colorScheme: lightDynamic);
-                dark = themeManager.isAmoled
-                    ? material3AmoledTheme(keyColor: effectiveKeyColor)
-                    : ThemeData(colorScheme: darkDynamic);
-              } else {
-                light = material3LightTheme(
-                  keyColor: effectiveKeyColor,
-                  variant: themeManager.paletteStyle.variant,
-                );
-                dark = themeManager.isAmoled
-                    ? material3AmoledTheme(
-                        keyColor: effectiveKeyColor,
-                        variant: themeManager.paletteStyle.variant,
-                      )
-                    : material3DarkTheme(
-                        keyColor: effectiveKeyColor,
-                        variant: themeManager.paletteStyle.variant,
-                      );
-              }
             }
 
             // 预测性返回手势（仅 Android 生效），与全局界面缩放一起在根部应用。
@@ -114,11 +91,12 @@ class MyApp extends StatelessWidget {
               builder: (context, child) {
                 final mediaQuery = MediaQuery.of(context);
                 // 界面缩放：在系统文字缩放之上叠加用户设置的比例。
-                final double scale =
-                    mediaQuery.textScaler.scale(1) * themeManager.uiScale;
                 return MediaQuery(
                   data: mediaQuery.copyWith(
-                    textScaler: TextScaler.linear(scale),
+                    textScaler: CampusTextScaler(
+                      mediaQuery.textScaler,
+                      themeManager.uiScale,
+                    ),
                   ),
                   child: CampusTheme(
                     mode: themeManager.uiMode,

@@ -39,10 +39,12 @@ EdgeInsets adaptivePagePadding(
   double top = 16,
   double? bottom,
 }) {
+  final view = MediaQuery.sizeOf(context);
+  final gutter = horizontal == 16 && view.width >= 720 ? 24.0 : horizontal;
   return EdgeInsets.fromLTRB(
-    horizontal,
+    gutter,
     top,
-    horizontal,
+    gutter,
     bottom ?? adaptiveBottomPadding(context),
   );
 }
@@ -186,18 +188,6 @@ class AdaptivePageHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final bool miuix = isMiuixUi();
-
-    if (ThemeManager().isMaterial3) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(
-          children: [
-            BackButton(onPressed: onBack),
-            Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
-          ],
-        ),
-      );
-    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
       child: Column(
@@ -278,16 +268,7 @@ class AdaptiveSettingsGroup extends StatelessWidget {
     final List<Widget> rows = [];
     for (int i = 0; i < children.length; i++) {
       if (i > 0) {
-        rows.add(
-          !ThemeManager().isMaterial3
-              ? const AdaptiveDivider()
-              : Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: dividerIndent,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-        );
+        rows.add(const AdaptiveDivider());
       }
       rows.add(children[i]);
     }
@@ -808,38 +789,12 @@ class AdaptiveTabBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize {
-    if (height != null) return Size.fromHeight(height!);
-    if (!ThemeManager().isMaterial3) return const Size.fromHeight(52);
-    return TabBar(tabs: tabs).preferredSize;
+    if (height != null) return Size.fromHeight(height! + 8);
+    return const Size.fromHeight(52);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (ThemeManager().isMaterial3) {
-      final scroll =
-          isScrollable ||
-          (tabs.length >= 3 &&
-              (MediaQuery.sizeOf(context).width < 360 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18));
-      if (secondary) {
-        return TabBar.secondary(
-          controller: controller,
-          onTap: onTap,
-          isScrollable: scroll,
-          tabAlignment: scroll ? TabAlignment.start : null,
-          padding: padding,
-          tabs: tabs,
-        );
-      }
-      return TabBar(
-        controller: controller,
-        onTap: onTap,
-        isScrollable: scroll,
-        tabAlignment: scroll ? TabAlignment.start : null,
-        padding: padding,
-        tabs: tabs,
-      );
-    }
     final state = controller ?? DefaultTabController.of(context);
     final labels = [for (final tab in tabs) (tab as Tab).text ?? ''];
     return Padding(
@@ -1069,30 +1024,23 @@ Future<T?> showAdaptiveAppDialog<T>({
       child: Builder(builder: builder),
     );
   }
-  if (!ThemeManager().isMaterial3) {
-    return showGeneralDialog<T>(
-      context: context,
-      barrierDismissible: barrierDismissible,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      transitionDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
-      pageBuilder: (ctx, _, _) => builder(ctx),
-      transitionBuilder: (ctx, animation, _, child) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.95, end: 1.0).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-  return showDialog<T>(
+  return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,
-    builder: builder,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    transitionDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    pageBuilder: (ctx, _, _) => builder(ctx),
+    transitionBuilder: (ctx, animation, _, child) => FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: Tween(begin: 0.95, end: 1.0).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      ),
+    ),
   );
 }
 
@@ -1176,7 +1124,7 @@ Future<T?> showAdaptiveChoiceDialog<T>({
                 radioButtonLocation: MiuixRadioButtonLocation.end,
                 onClick: () => Navigator.pop(ctx, option.value),
               )
-            else if (isPrismUi())
+            else
               AdaptiveSettingsTile(
                 title: option.label,
                 summary: option.summary,
@@ -1184,12 +1132,6 @@ Future<T?> showAdaptiveChoiceDialog<T>({
                     ? const Icon(Icons.check_rounded)
                     : null,
                 onTap: () => Navigator.pop(ctx, option.value),
-              )
-            else
-              RadioListTile<T>(
-                title: Text(option.label),
-                subtitle: option.summary == null ? null : Text(option.summary!),
-                value: option.value,
               ),
         ],
       );
@@ -1197,15 +1139,7 @@ Future<T?> showAdaptiveChoiceDialog<T>({
         title: Text(title),
         content: SizedBox(
           width: 320,
-          child: SingleChildScrollView(
-            child: ThemeManager().isMaterial3
-                ? RadioGroup<T>(
-                    groupValue: current,
-                    onChanged: (value) => Navigator.pop(ctx, value),
-                    child: items,
-                  )
-                : items,
-          ),
+          child: SingleChildScrollView(child: items),
         ),
         actions: [
           AdaptiveTextButton(

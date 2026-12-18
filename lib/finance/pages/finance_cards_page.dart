@@ -1,3 +1,6 @@
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -123,7 +126,7 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed ? null : AdaptiveTopAppBar(title: const Text('电子卡')),
       body: _loading
           ? const Center(child: CampusProgress())
@@ -145,25 +148,12 @@ class _FinanceCardsPageState extends State<FinanceCardsPage> {
     );
   }
 
-  Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            AdaptivePrimaryButton(
-              minimumSize: const Size(120, 40),
-              onPressed: _loadCards,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildError() => CampusStatusPanel(
+    title: '无法载入卡片',
+    detail: _error,
+    isError: true,
+    onRetry: _loadCards,
+  );
 
   Widget _buildCard(Map<String, dynamic> card) {
     final balance = _money(

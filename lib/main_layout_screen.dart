@@ -407,14 +407,11 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
       _currentBottomIndex = index;
     });
 
-    if (reduceMotion ||
-        (ThemeManager().isMaterial3 &&
-            (index -
-                        (_pageController.hasClients
-                            ? _pageController.page?.round() ?? index
-                            : index))
-                    .abs() >
-                1)) {
+    final page = _pageController.hasClients
+        ? _pageController.page?.round() ?? index
+        : index;
+    // A click on a distant destination should not flash intermediate modules.
+    if (reduceMotion || (index - page).abs() > 1) {
       _subTabAnimController.value = (index >= 0 && index <= 2) ? 1.0 : 0.0;
       if (_pageController.hasClients) {
         _pageController.jumpToPage(index);
@@ -547,7 +544,10 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
   }
 
   PreferredSizeWidget? _sectionTabs(int section) {
-    if (ThemeManager().isMiuix) return null;
+    if (ThemeManager().isMiuix &&
+        !CampusNavigation.usesWideLayout(MediaQuery.sizeOf(context))) {
+      return null;
+    }
     return AdaptiveTabBar(
       secondary: true,
       controller: _subTabControllers[section],
@@ -621,7 +621,8 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
     }
 
     final tm = ThemeManager();
-    if (!tm.isMiuix) {
+    if (!tm.isMiuix ||
+        CampusNavigation.usesWideLayout(MediaQuery.sizeOf(context))) {
       return CampusNavigation(
         mode: tm.uiMode,
         selected: _currentBottomIndex,

@@ -1,3 +1,5 @@
+import 'design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import 'theme_manager.dart';
@@ -37,7 +39,7 @@ class _WidgetSettingsScreenState extends State<WidgetSettingsScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(title: const Text('控件')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),

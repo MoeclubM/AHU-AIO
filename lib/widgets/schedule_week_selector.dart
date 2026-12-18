@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:ahu_aio/adaptive_ui.dart';
 import 'package:flutter/material.dart';
 
@@ -63,7 +65,8 @@ class _ScheduleWeekSelectorState extends State<ScheduleWeekSelector> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 48,
+      height:
+          48 + math.max(0.0, MediaQuery.textScalerOf(context).scale(14) - 14),
       child: SingleChildScrollView(
         controller: _scrollController,
         scrollDirection: Axis.horizontal,

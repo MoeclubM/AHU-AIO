@@ -7,15 +7,7 @@ import 'miuix_theme.dart';
 
 /// 自适应应用顶栏。
 ///
-/// - **Miuix 模式**：用自研的 [MiuixTopAppBar]（对应 Compose
-///   `SmallTopAppBar`）——高 50、实色 `surface` 背景、标题 `title3` + `w500`
-///   居中；返回键是 [MiuixIconButton] + 自绘箭头，不带 Material 水波纹。
-/// - **Material 3 模式**：**完全交给标准 [AppBar] 与主题默认值**——高度
-///   `kToolbarHeight`(64)、标题按平台对齐（Android 左对齐）、颜色取
-///   `colorScheme`，不套用任何 Miuix 尺寸。
-///
-/// [title] 收 [Widget] 而不是 `String`，这样调用处可以直接写
-/// `title: const Text('设置')`，两种模式各自套用自己的文字规格。
+/// Prism 使用原生 AppBar；Miuix 使用自己的顶栏与按压反馈。
 class AdaptiveTopAppBar extends StatelessWidget implements PreferredSizeWidget {
   const AdaptiveTopAppBar({
     super.key,
@@ -33,8 +25,6 @@ class AdaptiveTopAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool? centerTitle;
   final PreferredSizeWidget? bottom;
   final double? toolbarHeight;
-
-  bool get _isMaterial3 => ThemeManager().isMaterial3;
 
   @override
   Size get preferredSize {
@@ -73,6 +63,8 @@ class AdaptiveTopAppBar extends StatelessWidget implements PreferredSizeWidget {
                         ? prism.IconButton(
                             onPressed: () => Navigator.maybePop(context),
                             icon: const Icon(Icons.arrow_back_ios_new_rounded),
+                            tooltip: MaterialLocalizations.of(context)
+                                .backButtonTooltip,
                           )
                         : null),
                 centerTitle: centerTitle ?? true,
@@ -84,25 +76,18 @@ class AdaptiveTopAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       );
     }
-    if (_isMaterial3) {
-      return AppBar(
-        centerTitle: centerTitle,
-        toolbarHeight: toolbarHeight,
-        leading: leading,
-        title: title,
-        actions: actions,
-        bottom: bottom,
-      );
-    }
 
     // Miuix 的导航图标不自动推导，这里按可返回性补一个自绘返回箭头。
     Widget? navigationIcon = leading;
     if (navigationIcon == null) {
       final NavigatorState? navigator = Navigator.maybeOf(context);
       if (navigator != null && navigator.canPop()) {
-        navigationIcon = MiuixIconButton(
-          icon: MiuixIcons.arrowBack(),
-          onPressed: () => Navigator.maybePop(context),
+        navigationIcon = Tooltip(
+          message: MaterialLocalizations.of(context).backButtonTooltip,
+          child: MiuixIconButton(
+            icon: MiuixIcons.arrowBack(),
+            onPressed: () => Navigator.maybePop(context),
+          ),
         );
       }
     }

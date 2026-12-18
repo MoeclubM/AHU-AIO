@@ -1,3 +1,6 @@
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -116,8 +119,7 @@ class _FinanceHomePageState extends State<FinanceHomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final prism = isPrismUi();
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(
@@ -140,22 +142,7 @@ class _FinanceHomePageState extends State<FinanceHomePage>
           ? _buildError()
           : CampusRefresh(
               onRefresh: _loadData,
-              child: prism
-                  ? PrismPageFrame(child: _buildDashboard(context))
-                  : ListView(
-                      padding: adaptivePagePadding(
-                        context,
-                        horizontal: 16,
-                        top: 16,
-                      ),
-                      children: [
-                        _buildUserCard(),
-                        const SizedBox(height: 16),
-                        _buildBalanceCard(),
-                        const SizedBox(height: 16),
-                        _buildCardsPreview(),
-                      ],
-                    ),
+              child: _buildDashboard(context),
             ),
     );
   }
@@ -163,15 +150,17 @@ class _FinanceHomePageState extends State<FinanceHomePage>
   Widget _buildDashboard(BuildContext context) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: CampusPrismLayout.padding(context),
+      padding: adaptivePagePadding(context, top: 12),
       children: [
-        const PrismOverviewCard(
-          label: '校园服务',
-          title: '一卡通',
-          description: '查余额、看卡片，也可切换到一码通或充值缴费。',
-          icon: Icons.credit_card_outlined,
-        ),
-        const SizedBox(height: CampusPrismLayout.gap),
+        if (isPrismUi()) ...[
+          const PrismOverviewCard(
+            label: '校园服务',
+            title: '一卡通',
+            description: '查余额、看卡片，也可切换到一码通或充值缴费。',
+            icon: Icons.credit_card_outlined,
+          ),
+          const SizedBox(height: CampusPrismLayout.gap),
+        ],
         PrismDashboardPair(
           first: _buildBalanceCard(),
           second: _buildUserCard(),
@@ -182,31 +171,12 @@ class _FinanceHomePageState extends State<FinanceHomePage>
     );
   }
 
-  Widget _buildError() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 64,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(_error!, textAlign: TextAlign.center),
-          ),
-          const SizedBox(height: 16),
-          AdaptivePrimaryButton(
-            minimumSize: const Size(120, 40),
-            onPressed: _loadData,
-            child: const Text('重试'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildError() => CampusStatusPanel(
+    title: '无法载入一卡通',
+    detail: _error,
+    isError: true,
+    onRetry: _loadData,
+  );
 
   Widget _buildUserCard() {
     final theme = Theme.of(context);

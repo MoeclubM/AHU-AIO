@@ -6,6 +6,8 @@ import 'package:ahu_aio/adaptive_dropdown.dart';
 import 'package:ahu_aio/miuix/miuix_theme.dart';
 import 'package:ahu_aio/theme_manager.dart';
 
+import 'support/campus_test_host.dart';
+
 /// 自适应下拉的回归测试。
 ///
 /// Flutter 的 `DropdownButton` / `DropdownButtonFormField` 从来没升到 M3，两套
@@ -29,11 +31,8 @@ void main() {
   }) async {
     await ThemeManager().setUiMode(mode);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeManager().isMaterial3
-            ? material3LightTheme()
-            : miuixLightTheme(),
-        home: Scaffold(
+      host(
+        Scaffold(
           body: Center(
             child: AdaptiveDropdown<String>(
               value: value,
@@ -73,16 +72,16 @@ void main() {
     expect(picked, 'b');
   });
 
-  testWidgets('MD3：用框架 M3 菜单（MenuAnchor + MenuItemButton）', (tester) async {
+  testWidgets('Prism：菜单能打开并返回选择', (tester) async {
     String? picked;
-    await pump(tester, UiMode.material3, onChanged: (String? v) => picked = v);
+    await pump(tester, UiMode.prism, onChanged: (String? v) => picked = v);
 
-    expect(find.byType(MenuAnchor), findsOneWidget);
+    expect(find.byType(MenuAnchor), findsNothing);
 
     await tester.tap(find.text('选项一'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(MenuItemButton), findsNWidgets(2));
+    expect(find.text('选项二'), findsWidgets);
     await tester.tap(find.text('选项二').last);
     await tester.pumpAndSettle();
     expect(picked, 'b');

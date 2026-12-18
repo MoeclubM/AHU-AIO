@@ -1,3 +1,6 @@
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -156,11 +159,10 @@ class _JwHomePageState extends State<JwHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     // 有缓存时即使 _error != null 也展示缓存 + 顶栏横幅，而非全屏错误
-    final prism = isPrismUi();
     final hasData = _teachWeek != null || _notices != null;
     final showCachedBanner = _isCached && _error != null && hasData;
     final showFullscreenError = _error != null && !hasData && !_isLoading;
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(
@@ -176,42 +178,15 @@ class _JwHomePageState extends State<JwHomePage>
       body: _isLoading
           ? const Center(child: CampusProgress())
           : showFullscreenError
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(_error!),
-                  const SizedBox(height: 16),
-                  AdaptivePrimaryButton(
-                    minimumSize: const Size(120, 40),
-                    onPressed: _loadData,
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
+          ? CampusStatusPanel(
+              title: '无法载入安大教务',
+              detail: _error,
+              isError: true,
+              onRetry: _loadData,
             )
           : CampusRefresh(
               onRefresh: _loadData,
-              child: prism
-                  ? PrismPageFrame(
-                      child: _buildDashboard(context, showCachedBanner),
-                    )
-                  : ListView(
-                      padding: adaptivePagePadding(
-                        context,
-                        horizontal: 16,
-                        top: 16,
-                      ),
-                      children: [
-                        if (showCachedBanner) _buildCacheBanner(),
-                        if (showCachedBanner) const SizedBox(height: 12),
-                        _buildTeachWeekCard(),
-                        const SizedBox(height: 16),
-                        _buildNoticeCard(),
-                        const SizedBox(height: 16),
-                        _buildFeatureGrid(),
-                      ],
-                    ),
+              child: _buildDashboard(context, showCachedBanner),
             ),
     );
   }
@@ -219,15 +194,17 @@ class _JwHomePageState extends State<JwHomePage>
   Widget _buildDashboard(BuildContext context, bool showCachedBanner) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: CampusPrismLayout.padding(context),
+      padding: adaptivePagePadding(context, top: 12),
       children: [
-        const PrismOverviewCard(
-          label: '校园学习',
-          title: '安大教务',
-          description: '教学周、通知和常用教务入口。',
-          icon: Icons.school_outlined,
-        ),
-        const SizedBox(height: CampusPrismLayout.gap),
+        if (isPrismUi()) ...[
+          const PrismOverviewCard(
+            label: '校园学习',
+            title: '安大教务',
+            description: '教学周、通知和常用教务入口。',
+            icon: Icons.school_outlined,
+          ),
+          const SizedBox(height: CampusPrismLayout.gap),
+        ],
         if (showCachedBanner) ...[
           _buildCacheBanner(),
           const SizedBox(height: CampusPrismLayout.gap),
@@ -409,68 +386,34 @@ class _JwHomePageState extends State<JwHomePage>
       }),
     ];
 
-    if (isPrismUi()) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          const gap = 10.0;
-          final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
-          final count = largeText
-              ? 1
-              : constraints.maxWidth >= 680
-              ? 3
-              : 2;
-          final width = (constraints.maxWidth - gap * (count - 1)) / count;
-          final colors = Theme.of(context).colorScheme;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final feature in features)
-                SizedBox(
-                  width: width,
-                  child: AdaptiveCard(
-                    child: CampusRow(
-                      leading: Icon(feature.icon, color: colors.primary),
-                      title: Text(feature.title),
-                      trailing: const Icon(Icons.chevron_right, size: 18),
-                      onTap: feature.onTap,
-                    ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
+        final count = largeText
+            ? 1
+            : constraints.maxWidth >= 680
+            ? 3
+            : 2;
+        final width = (constraints.maxWidth - gap * (count - 1)) / count;
+        final colors = Theme.of(context).colorScheme;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final feature in features)
+              SizedBox(
+                width: width,
+                child: AdaptiveCard(
+                  child: CampusRow(
+                    leading: Icon(feature.icon, color: colors.primary),
+                    title: Text(feature.title),
+                    trailing: const Icon(Icons.chevron_right, size: 18),
+                    onTap: feature.onTap,
                   ),
                 ),
-            ],
-          );
-        },
-      );
-    }
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 1.5,
-      ),
-      itemCount: features.length,
-      itemBuilder: (context, index) {
-        final f = features[index];
-        return AdaptiveCard(
-          onTap: f.onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(f.icon, size: 28, color: Colors.blue),
-              const SizedBox(height: 8),
-              Text(
-                f.title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
               ),
-            ],
-          ),
+          ],
         );
       },
     );

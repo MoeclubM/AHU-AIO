@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -201,7 +203,7 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed ? null : AdaptiveTopAppBar(title: const Text('一码通')),
       body: _loading
           ? const Center(child: CampusProgress())

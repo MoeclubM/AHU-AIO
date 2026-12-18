@@ -11,7 +11,6 @@ Widget host(Widget child, {double scale = 1.0}) {
       localizationsDelegates: const [CampusStrings()],
       theme: switch (tm.uiMode) {
         UiMode.prism => prismBridge(tm.keyColor, Brightness.light, false),
-        UiMode.material3 => material3LightTheme(),
         UiMode.miuix => miuixLightTheme(),
       },
       builder: (context, navigator) => MediaQuery(

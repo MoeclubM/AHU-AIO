@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
 import 'package:prism_ui/icons/glyph.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../theme_manager.dart';
+import '../miuix/miuix_kit.dart';
 
 // 统一用 Prism 的 24 单位轮廓图标，不引入另一套字体资源。
 const _glyphs = [
@@ -37,6 +39,9 @@ class CampusNavigation extends StatefulWidget {
   final ValueChanged<int> onSelected;
   final Widget child;
 
+  static bool usesWideLayout(Size size) =>
+      size.width >= 720 && size.height >= 360;
+
   @override
   State<CampusNavigation> createState() => _CampusNavigationState();
 }
@@ -49,19 +54,13 @@ class _CampusNavigationState extends State<CampusNavigation> {
     Icons.credit_card_outlined,
     Icons.settings_outlined,
   ];
-  static const active = [
-    Icons.bolt,
-    Icons.school,
-    Icons.credit_card,
-    Icons.settings,
-  ];
   bool? _expanded;
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isPrism = widget.mode == UiMode.prism;
-    final wide = size.width >= (isPrism ? 720 : 600) && size.height >= 360;
+    final wide = CampusNavigation.usesWideLayout(size);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final index = widget.selected;
     final onSelected = widget.onSelected;
@@ -96,22 +95,42 @@ class _CampusNavigationState extends State<CampusNavigation> {
                   ),
                 )
               else
-                NavigationRail(
-                  extended: size.width >= 1000,
-                  scrollable: true,
-                  labelType: size.width >= 1000
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  selectedIndex: index,
-                  onDestinationSelected: onSelected,
-                  destinations: [
-                    for (final (i, label) in labels.indexed)
-                      NavigationRailDestination(
-                        icon: Icon(icons[i]),
-                        selectedIcon: Icon(active[i]),
-                        label: Text(label),
+                SizedBox(
+                  width: 192,
+                  child: ColoredBox(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: SafeArea(
+                      right: false,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 12, 16),
+                            child: Text(
+                              'AHU AIO',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          for (final (i, label) in labels.indexed)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Semantics(
+                                  selected: index == i,
+                                  child: mx.MiuixBasicComponent(
+                                    title: label,
+                                    startAction: Icon(icons[i]),
+                                    holdDownState: index == i,
+                                    onClick: () => onSelected(i),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
             if (wide && isPrism)
               VerticalDivider(
@@ -137,19 +156,13 @@ class _CampusNavigationState extends State<CampusNavigation> {
               selectedIndex: index,
               onSelected: onSelected,
             )
-          : NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: onSelected,
-              labelBehavior:
-                  size.width < 350 ||
-                      MediaQuery.textScalerOf(context).scale(12) > 15
-                  ? NavigationDestinationLabelBehavior.onlyShowSelected
-                  : NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
+          : MiuixNavigationBar(
+              children: [
                 for (final (i, label) in labels.indexed)
-                  NavigationDestination(
+                  MiuixNavigationBarItem(
+                    selected: i == index,
+                    onPressed: () => onSelected(i),
                     icon: Icon(icons[i]),
-                    selectedIcon: Icon(active[i]),
                     label: label,
                   ),
               ],

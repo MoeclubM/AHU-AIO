@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/jw_models.dart';
@@ -122,7 +124,8 @@ class JwSchedulePageState extends State<JwSchedulePage>
     final isDark = theme.brightness == Brightness.dark;
     final bottomPad = adaptiveBottomPadding(context, withSubBar: widget.embed);
 
-    return Scaffold(
+    return CampusScaffold(
+      wide: true,
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(

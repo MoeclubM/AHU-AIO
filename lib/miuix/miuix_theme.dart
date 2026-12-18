@@ -274,65 +274,6 @@ ThemeData _buildMiuixTheme(
   );
 }
 
-/// MD3 的字体、形状、交互和控件尺寸均由 Flutter 提供。
-ThemeData _material3Base({
-  required Color seed,
-  required Brightness brightness,
-  required DynamicSchemeVariant variant,
-}) => ThemeData(
-  useMaterial3: true,
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: seed,
-    brightness: brightness,
-    dynamicSchemeVariant: variant,
-  ),
-);
-
-ThemeData material3LightTheme({
-  Color? keyColor,
-  DynamicSchemeVariant variant = DynamicSchemeVariant.tonalSpot,
-}) {
-  return _material3Base(
-    seed: keyColor ?? const Color(0xFF3482FF),
-    brightness: Brightness.light,
-    variant: variant,
-  );
-}
-
-/// Material 3 深色主题：同浅色。
-ThemeData material3DarkTheme({
-  Color? keyColor,
-  DynamicSchemeVariant variant = DynamicSchemeVariant.tonalSpot,
-}) {
-  return _material3Base(
-    seed: keyColor ?? const Color(0xFF277AF7),
-    brightness: Brightness.dark,
-    variant: variant,
-  );
-}
-
-/// Material 3 AMOLED 纯黑主题：把 surface 族压到纯黑，其余令牌从原方案派生。
-///
-/// 只动「容器有多黑」，不动前景色与语义色——`onSurface` 等仍取原 scheme，
-/// 保证对比度语义不被绕过。
-ThemeData material3AmoledTheme({
-  Color? keyColor,
-  DynamicSchemeVariant variant = DynamicSchemeVariant.tonalSpot,
-}) {
-  final base = material3DarkTheme(keyColor: keyColor, variant: variant);
-  return base.copyWith(
-    scaffoldBackgroundColor: Colors.black,
-    colorScheme: base.colorScheme.copyWith(
-      surface: const Color(0xFF000000),
-      surfaceContainerLowest: const Color(0xFF000000),
-      surfaceContainerLow: const Color(0xFF0A0A0A),
-      surfaceContainer: const Color(0xFF0F0F0F),
-      surfaceContainerHigh: const Color(0xFF161616),
-      surfaceContainerHighest: const Color(0xFF1D1D1D),
-    ),
-  );
-}
-
 /// 控制 Android 的页面转场风格。
 ///
 /// 开启预测性返回时用框架默认（Flutter 3.44 的 Android 默认即

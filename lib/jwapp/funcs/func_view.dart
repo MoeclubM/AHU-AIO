@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../adaptive_ui.dart';
@@ -11,52 +13,26 @@ class FuncPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: embed ? null : AdaptiveTopAppBar(title: const Text('更多功能')),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: GridView.builder(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.5,
-          ),
-          itemCount: _features.length,
-          itemBuilder: (context, index) {
-            final feature = _features[index];
-            return _buildFeatureCard(context, feature);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeatureCard(BuildContext context, Feature feature) {
-    return AdaptiveCard(
-      onTap: () => _handleFeatureTap(context, feature),
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              feature.title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+      body: ListView.separated(
+        padding: adaptivePagePadding(context, top: 12),
+        itemCount: _features.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final feature = _features[index];
+          return AdaptiveCard(
+            child: CampusRow(
+              leading: Icon(
+                index == 0 ? Icons.grade_outlined : Icons.meeting_room_outlined,
+              ),
+              title: Text(feature.title),
+              subtitle: Text(feature.subtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _handleFeatureTap(context, feature),
             ),
-            const SizedBox(height: 4),
-            Text(
-              feature.subtitle,
-              style: Theme.of(context).textTheme.bodySmall,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

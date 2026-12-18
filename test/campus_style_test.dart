@@ -1,5 +1,6 @@
 import 'package:ahu_aio/main_layout_screen.dart';
 import 'package:ahu_aio/miuix/miuix_floating_bar.dart';
+import 'package:ahu_aio/miuix/miuix_kit.dart' show MiuixNavigationBar;
 import 'package:ahu_aio/globals.dart' as globals;
 import 'package:ahu_aio/auth/unified_login_page.dart';
 import 'package:ahu_aio/design/campus_navigation.dart';
@@ -50,6 +51,23 @@ void main() {
     expect(tm.enableLiquidGlass, isTrue);
   });
 
+  test('旧 MD3 偏好迁移到 Prism，不清除已有账号和缩放', () async {
+    SharedPreferences.setMockInitialValues({
+      'uiMode': 'material3',
+      'idToken': 'fixture',
+      'uiScale': 1.2,
+      'prismGlass': false,
+    });
+    await tm.loadThemeMode();
+    final prefs = await SharedPreferences.getInstance();
+    expect(UiMode.values, [UiMode.prism, UiMode.miuix]);
+    expect(tm.uiMode, UiMode.prism);
+    expect(prefs.getString('uiMode'), 'prism');
+    expect(prefs.getString('idToken'), 'fixture');
+    expect(tm.uiScale, 1.2);
+    expect(tm.prismGlass, isFalse);
+  });
+
   for (final mode in UiMode.values) {
     testWidgets('$mode 独立通知与日期选择器可以关闭并返回值', (tester) async {
       screen(tester, 370, 820);
@@ -90,18 +108,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 420));
       expect(find.text('消息'), findsWidgets);
-      if (mode != UiMode.material3) expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
       await tester.tap(find.text('date'));
       await tester.pumpAndSettle();
-      if (mode == UiMode.material3) {
-        expect(find.byType(DatePickerDialog), findsOneWidget);
-      } else if (mode == UiMode.miuix) {
+      if (mode == UiMode.miuix) {
         expect(find.byType(mx.MiuixDatePicker), findsOneWidget);
         expect(find.byType(DatePickerDialog), findsNothing);
       }
-      await tester.tap(find.text(mode == UiMode.material3 ? 'OK' : '确定').last);
+      await tester.tap(find.text('确定').last);
       await tester.pumpAndSettle();
       expect(choice, sample);
       expect(find.text('date'), findsOneWidget);
@@ -115,7 +131,6 @@ void main() {
       await tester.pumpAndSettle();
       final field = switch (mode) {
         UiMode.prism => p.TextField,
-        UiMode.material3 => TextField,
         UiMode.miuix => mx.MiuixTextField,
       };
       expect(find.byType(field), findsNWidgets(2));
@@ -155,7 +170,7 @@ void main() {
     });
   }
 
-  for (final mode in [UiMode.prism, UiMode.material3]) {
+  for (final mode in UiMode.values) {
     testWidgets('$mode 竖屏底栏、横屏侧栏，保留当前选项', (tester) async {
       screen(tester, 340, 730);
       await tm.setUiMode(mode);
@@ -174,30 +189,28 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.byType(mode == UiMode.prism ? p.NavigationDock : NavigationBar),
+        find.byType(
+          mode == UiMode.prism ? p.NavigationDock : MiuixNavigationBar,
+        ),
         findsOneWidget,
       );
-      if (mode == UiMode.material3) {
-        await tester.tap(find.byIcon(Icons.credit_card_outlined));
-      } else {
-        await tester.tap(find.text('一卡通').last);
-      }
+      await tester.tap(find.text('一卡通').last);
       await tester.pumpAndSettle();
       expect(picked, 2);
       tester.view.physicalSize = const Size(840, 390);
       await tester.pumpAndSettle();
       expect(
         find.byType(
-          mode == UiMode.prism ? p.NavigationSidebar : NavigationRail,
+          mode == UiMode.prism ? p.NavigationSidebar : mx.MiuixBasicComponent,
         ),
-        findsOneWidget,
+        mode == UiMode.prism ? findsOneWidget : findsNWidgets(4),
       );
       expect(find.text('page:2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('在主题页连续切换三种风格，保留导航栈和设置入口', (tester) async {
+  testWidgets('在主题页连续切换两种风格，保留导航栈和设置入口', (tester) async {
     screen(tester, 370, 820);
     await tester.pumpWidget(
       host(
@@ -220,7 +233,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    for (final mode in [UiMode.material3, UiMode.miuix, UiMode.prism]) {
+    for (final mode in [UiMode.miuix, UiMode.prism]) {
       await tester.tap(find.text('界面风格').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(mode.displayName).last);
@@ -245,20 +258,22 @@ void main() {
     SharedPreferences.setMockInitialValues({'idToken': 'mock_token'});
     globals.idToken = 'mock_token';
     addTearDown(() => globals.idToken = null);
-    await tm.setUiMode(UiMode.material3);
+    await tm.setUiMode(UiMode.prism);
     await tester.pumpWidget(host(const MainLayoutScreen()));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.settings_outlined).last);
+    expect(find.byType(p.NavigationDock), findsOneWidget);
+    await tester.tap(find.text('设置').last);
     await tester.pumpAndSettle();
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<p.NavigationDock>(find.byType(p.NavigationDock))
+          .selectedIndex,
       3,
     );
     await tm.setUiMode(UiMode.miuix);
     await tester.pumpAndSettle();
     expect(find.byType(MiuixFloatingTabBar), findsWidgets);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(p.NavigationDock), findsNothing);
     await tm.setUiMode(UiMode.prism);
     await tester.pumpAndSettle();
     expect(

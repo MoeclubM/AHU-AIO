@@ -1,3 +1,6 @@
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../adaptive_ui.dart';
@@ -65,7 +68,7 @@ class _FinanceAppsPageState extends State<FinanceAppsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(title: const Text('一卡通功能')),
       body: _loading
           ? const Center(child: CampusProgress())
@@ -84,25 +87,12 @@ class _FinanceAppsPageState extends State<FinanceAppsPage> {
     );
   }
 
-  Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            AdaptivePrimaryButton(
-              minimumSize: const Size(120, 40),
-              onPressed: _loadApps,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildError() => CampusStatusPanel(
+    title: '无法载入校园服务',
+    detail: _error,
+    isError: true,
+    onRetry: _loadApps,
+  );
 
   Widget _buildApp(Map<String, dynamic> app) {
     final action = _actionText(app);

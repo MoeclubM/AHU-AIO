@@ -18,14 +18,6 @@ Future<T?> showCampusSheet<T>({
   switch (ThemeManager().uiMode) {
     case UiMode.prism:
       return p.showSheet<T>(context: context, builder: builder);
-    case UiMode.material3:
-      return showModalBottomSheet<T>(
-        context: context,
-        builder: builder,
-        useSafeArea: true,
-        showDragHandle: true,
-        isScrollControlled: isScrollControlled,
-      );
     case UiMode.miuix:
       return showGeneralDialog<T>(
         context: context,
@@ -53,14 +45,6 @@ Future<DateTime?> showCampusDatePicker({
   var date = DateUtils.dateOnly(initialDate);
   if (date.isBefore(first)) date = first;
   if (date.isAfter(last)) date = last;
-  if (ThemeManager().isMaterial3) {
-    return showDatePicker(
-      context: context,
-      initialDate: date,
-      firstDate: first,
-      lastDate: last,
-    );
-  }
   return showCampusSheet<DateTime>(
     context: context,
     builder: (ctx) {
@@ -116,12 +100,6 @@ void campusNotice(
   Duration duration = const Duration(seconds: 4),
 }) {
   final mode = ThemeManager().uiMode;
-  if (mode == UiMode.material3) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), duration: duration));
-    return;
-  }
   final overlay = Overlay.of(context);
   _notices[overlay]?.remove();
   _notices[overlay]?.dispose();

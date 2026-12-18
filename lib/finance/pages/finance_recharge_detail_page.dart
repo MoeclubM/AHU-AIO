@@ -1,3 +1,6 @@
+import '../../design/campus_status_panel.dart';
+import '../../design/campus_scaffold.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -814,7 +817,7 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
   @override
   Widget build(BuildContext context) {
     final title = _title(widget.entry);
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(title: Text(title)),
       body: _loading
           ? const Center(child: CampusProgress())
@@ -840,25 +843,12 @@ class _FinanceRechargeDetailPageState extends State<FinanceRechargeDetailPage> {
     );
   }
 
-  Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            AdaptivePrimaryButton(
-              minimumSize: const Size(120, 40),
-              onPressed: _load,
-              child: const Text('重试'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildError() => CampusStatusPanel(
+    title: '无法载入缴费项目',
+    detail: _error,
+    isError: true,
+    onRetry: _load,
+  );
 
   Widget _buildFeeitemCard() {
     final feeitem = _feeitem!;

@@ -24,8 +24,7 @@ enum ColorMode {
 /// 风格名是持久化标识，不能使用枚举顺序。
 enum UiMode {
   prism('Prism UI'),
-  miuix('Miuix'),
-  material3('Material 3');
+  miuix('Miuix');
 
   const UiMode(this.displayName);
   final String displayName;
@@ -34,46 +33,6 @@ enum UiMode {
     (mode) => mode.name == value,
     orElse: () => UiMode.prism,
   );
-}
-
-/// Material 3 调色板风格（对应 Flutter 的 [DynamicSchemeVariant]）。
-///
-/// 决定「由种子色推导整套配色」的算法，是 MD3 下最主要的一类样式调整。
-/// Miuix 模式不使用该设置。
-enum PaletteStyle {
-  tonalSpot('色调点', '默认，色彩平衡、低饱和'),
-  vibrant('鲜明', '更高饱和度，色彩更抢眼'),
-  expressive('表现力', '色彩分布更有个性'),
-  fidelity('忠实', '最大程度贴近种子色本身'),
-  content('内容', '从种子色提取更多色彩层次'),
-  neutral('中性', '近乎灰阶，极低饱和'),
-  monochrome('单色', '完全灰阶'),
-  rainbow('彩虹', '跨色相的丰富配色'),
-  fruitSalad('果缤纷', '相邻色相，活泼明快');
-
-  const PaletteStyle(this.displayName, this.summary);
-
-  final String displayName;
-  final String summary;
-
-  DynamicSchemeVariant get variant => switch (this) {
-    PaletteStyle.tonalSpot => DynamicSchemeVariant.tonalSpot,
-    PaletteStyle.vibrant => DynamicSchemeVariant.vibrant,
-    PaletteStyle.expressive => DynamicSchemeVariant.expressive,
-    PaletteStyle.fidelity => DynamicSchemeVariant.fidelity,
-    PaletteStyle.content => DynamicSchemeVariant.content,
-    PaletteStyle.neutral => DynamicSchemeVariant.neutral,
-    PaletteStyle.monochrome => DynamicSchemeVariant.monochrome,
-    PaletteStyle.rainbow => DynamicSchemeVariant.rainbow,
-    PaletteStyle.fruitSalad => DynamicSchemeVariant.fruitSalad,
-  };
-
-  static PaletteStyle fromValue(int v) => PaletteStyle.values.firstWhere(
-    (e) => e.index == v,
-    orElse: () => PaletteStyle.tonalSpot,
-  );
-
-  int get value => index;
 }
 
 /// 预设主色列表，参考 MIUI / HyperOS 官方经典配色与 SukiSU 的 keyColor。
@@ -117,7 +76,6 @@ class ThemeManager extends ChangeNotifier {
   ColorMode _colorMode = ColorMode.system;
   Color _keyColor = const Color(0xFF3482FF);
   UiMode _uiMode = UiMode.prism;
-  PaletteStyle _paletteStyle = PaletteStyle.tonalSpot;
   double _uiScale = 1.0;
   bool _predictiveBack = false;
   bool _enableBlur = true;
@@ -129,7 +87,6 @@ class ThemeManager extends ChangeNotifier {
   ColorMode get colorMode => _colorMode;
   Color get keyColor => _keyColor;
   UiMode get uiMode => _uiMode;
-  PaletteStyle get paletteStyle => _paletteStyle;
 
   /// 全局界面缩放（仅作用于文字），范围 0.85–1.30。
   double get uiScale => _uiScale;
@@ -144,7 +101,6 @@ class ThemeManager extends ChangeNotifier {
 
   bool get isPrism => _uiMode == UiMode.prism;
   bool get isMiuix => _uiMode == UiMode.miuix;
-  bool get isMaterial3 => _uiMode == UiMode.material3;
 
   /// 是否为 AMOLED 纯黑模式。
   bool get isAmoled => _colorMode == ColorMode.amoled;
@@ -225,13 +181,6 @@ class ThemeManager extends ChangeNotifier {
     await prefs.setString('uiMode', mode.value);
   }
 
-  Future<void> setPaletteStyle(PaletteStyle style) async {
-    _paletteStyle = style;
-    notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('paletteStyle', style.value);
-  }
-
   Future<void> setUiScale(double scale) async {
     _uiScale = scale.clamp(0.85, 1.30);
     notifyListeners();
@@ -309,10 +258,10 @@ class ThemeManager extends ChangeNotifier {
     if (keyVal != null) {
       _keyColor = Color(keyVal);
     }
-    _uiMode = UiMode.fromValue(prefs.getString('uiMode'));
-    final paletteVal = prefs.getInt('paletteStyle');
-    if (paletteVal != null) {
-      _paletteStyle = PaletteStyle.fromValue(paletteVal);
+    final storedMode = prefs.getString('uiMode');
+    _uiMode = UiMode.fromValue(storedMode);
+    if (storedMode != null && storedMode != _uiMode.value) {
+      await prefs.setString('uiMode', _uiMode.value);
     }
     _uiScale = (prefs.getDouble('uiScale') ?? 1.0).clamp(0.85, 1.30);
     _predictiveBack = prefs.getBool('predictiveBack') ?? false;

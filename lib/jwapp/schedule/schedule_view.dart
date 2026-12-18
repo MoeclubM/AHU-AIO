@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -111,7 +113,8 @@ class _SchedulePageState extends State<SchedulePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
+    return CampusScaffold(
+      wide: true,
       // Miuix 用自研 SmallTopAppBar 规格（实色 surface + 居中标题）；
       // MD3 完全走框架 AppBar 默认值。
       appBar: widget.embed ? null : const AdaptiveTopAppBar(title: Text('课程表')),

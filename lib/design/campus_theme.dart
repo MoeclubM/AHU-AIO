@@ -36,8 +36,6 @@ class _CampusThemeState extends State<CampusTheme> {
     final brightness = Theme.of(context).brightness;
     final dark = brightness == Brightness.dark;
     switch (widget.mode) {
-      case UiMode.material3:
-        return child;
       case UiMode.prism:
         final size = MediaQuery.sizeOf(context);
         return prism.ViewScope(

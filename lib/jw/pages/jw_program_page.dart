@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api/jw_api.dart';
@@ -56,7 +58,7 @@ class _JwProgramPageState extends State<JwProgramPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
+    return CampusScaffold(
       appBar: widget.embed
           ? null
           : AdaptiveTopAppBar(title: const Text('培养方案')),

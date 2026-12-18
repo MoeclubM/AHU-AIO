@@ -1,10 +1,14 @@
+import 'package:ahu_aio/miuix/miuix_kit.dart' show MiuixCard;
 import 'package:flutter_miuix/miuix.dart' as mx;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:ahu_aio/miuix/miuix_theme.dart';
 import 'package:ahu_aio/theme_manager.dart';
+import 'package:prism_ui/prism_ui.dart' as p;
+
+import 'support/campus_test_host.dart';
+
 import 'package:ahu_aio/theme_settings_screen.dart';
 
 /// 主题设置页的布局回归测试。
@@ -27,17 +31,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await ThemeManager().setUiMode(mode);
-    await tester.pumpWidget(
-      MiuixTheme(
-        data: MiuixThemeData.light(),
-        child: MaterialApp(
-          theme: ThemeManager().isMaterial3
-              ? material3LightTheme()
-              : miuixLightTheme(),
-          home: const ThemeSettingsScreen(),
-        ),
-      ),
-    );
+    await tester.pumpWidget(host(const ThemeSettingsScreen()));
     await tester.pumpAndSettle();
   }
 
@@ -74,41 +68,21 @@ void main() {
     }
   });
 
-  testWidgets('MD3：按语义分两组，且行内有前置图标', (tester) async {
-    await pump(tester, UiMode.material3);
-
-    expect(find.byType(Card), findsWidgets);
-    expect(find.byType(MiuixCard), findsNothing);
-
-    // 每行都有前置图标。
-    for (final IconData icon in <IconData>[
-      Icons.dark_mode_outlined,
-      Icons.palette_outlined,
-      Icons.tonality_outlined,
-      Icons.swipe_outlined,
-      Icons.format_size_outlined,
-    ]) {
-      expect(find.byIcon(icon), findsOneWidget, reason: 'MD3 每行都应有前置图标');
-    }
-
-    // 两组卡片中使用官方 ListTile / SwitchListTile。
-    final Finder cards = find.byType(Card);
-    expect(cards, findsNWidgets(2));
-    expect(
-      find.descendant(of: cards.first, matching: find.byType(ListTile)),
-      findsAtLeastNWidgets(4),
-    );
-    expect(
-      find.descendant(of: cards.last, matching: find.byType(SwitchListTile)),
-      findsOneWidget,
-    );
+  testWidgets('Prism 使用原生卡片，界面列表只有两种主题', (tester) async {
+    await pump(tester, UiMode.prism);
+    expect(find.byType(p.Card), findsNWidgets(2));
+    await tester.tap(find.text('界面风格').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Prism UI'), findsWidgets);
+    expect(find.text('Miuix'), findsOneWidget);
+    expect(find.text('Material 3'), findsNothing);
   });
 
   testWidgets('界面缩放是卡内内联滑块，不是弹窗', (tester) async {
-    for (final UiMode mode in <UiMode>[UiMode.miuix, UiMode.material3]) {
+    for (final UiMode mode in <UiMode>[UiMode.miuix, UiMode.prism]) {
       await pump(tester, mode);
       expect(
-        find.byType(mode == UiMode.miuix ? mx.MiuixSlider : Slider),
+        find.byType(mode == UiMode.miuix ? mx.MiuixSlider : p.Slider),
         findsOneWidget,
         reason: '$mode 下界面缩放应有内联滑块',
       );
@@ -118,14 +92,11 @@ void main() {
     }
   });
 
-  testWidgets('MD3 缩放使用断轨竖柄，拖动立即改变缩放', (tester) async {
+  testWidgets('Prism 滑块拖动立即改变缩放', (tester) async {
     await ThemeManager().setUiScale(1);
     addTearDown(() => ThemeManager().setUiScale(1));
-    await pump(tester, UiMode.material3);
-    final finder = find.byType(Slider);
-    // ignore: deprecated_member_use
-    expect(tester.widget<Slider>(finder).year2023, isFalse);
-    await tester.drag(finder, const Offset(65, 0));
+    await pump(tester, UiMode.prism);
+    await tester.drag(find.byType(p.Slider), const Offset(65, 0));
     await tester.pumpAndSettle();
     expect(ThemeManager().uiScale, greaterThan(1));
   });
@@ -168,7 +139,7 @@ void main() {
     expect(ThemeManager().uiScale, greaterThan(before), reason: '拖动滑块应即时生效');
   });
 
-  testWidgets('Miuix 取值行带箭头，MD3 只有文本', (tester) async {
+  testWidgets('Miuix 取值行带箭头，Prism 使用自身控件', (tester) async {
     await pump(tester, UiMode.miuix);
     expect(
       find.byIcon(Icons.unfold_more),
@@ -176,19 +147,11 @@ void main() {
       reason: 'Miuix 的取值选择器用上下双箭头',
     );
 
-    await pump(tester, UiMode.material3);
+    await pump(tester, UiMode.prism);
     expect(
       find.byIcon(Icons.unfold_more),
       findsNothing,
-      reason: 'MD3 取值行只显示文本',
+      reason: 'Prism 不使用 Miuix 的双箭头',
     );
-  });
-
-  testWidgets('MD3 开关滑块带勾选图标', (tester) async {
-    await pump(tester, UiMode.material3);
-    final SwitchListTile tile = tester.widget<SwitchListTile>(
-      find.byType(SwitchListTile).first,
-    );
-    expect(tile.thumbIcon, isNotNull, reason: 'MD3 开关在选中时显示勾号');
   });
 }

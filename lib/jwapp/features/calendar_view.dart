@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../globals.dart' as globals;
@@ -117,7 +119,8 @@ class _CalendarPageState extends State<CalendarPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
+      wide: true,
       appBar: const AdaptiveTopAppBar(title: Text('校历查询')),
       body: _isLoading
           ? const Center(child: CampusProgress())

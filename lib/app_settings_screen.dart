@@ -1,3 +1,4 @@
+import 'design/campus_scaffold.dart';
 import 'auth/session_recovery.dart';
 
 import 'package:flutter/material.dart';
@@ -254,28 +255,27 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               top: 8,
               bottom: adaptiveBottomPadding(context, withSubBar: false),
             ),
-      children: prism
-          ? [
-              const PrismOverviewCard(
-                label: 'AHU AIO',
-                title: '系统设置',
-                description: '个性化、更新与账号管理。',
-                icon: Icons.settings_outlined,
-              ),
-              PrismDashboardPair(
-                first: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: appearance,
-                ),
-                second: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: account,
-                ),
-              ),
-            ]
-          : [...appearance, const SizedBox(height: 20), ...account],
+      children: [
+        if (prism)
+          const PrismOverviewCard(
+            label: 'AHU AIO',
+            title: '系统设置',
+            description: '个性化、更新与账号管理。',
+            icon: Icons.settings_outlined,
+          ),
+        PrismDashboardPair(
+          first: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: appearance,
+          ),
+          second: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: account,
+          ),
+        ),
+      ],
     );
-    return Scaffold(
+    return CampusScaffold(
       appBar: prism ? null : const AdaptiveTopAppBar(title: Text('系统设置')),
       body: SafeArea(
         top: prism,

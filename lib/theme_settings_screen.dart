@@ -1,3 +1,5 @@
+import 'design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:flutter_miuix/miuix.dart' as mx hide MiuixFontWeightAdjustment;
@@ -58,7 +60,7 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
         icon: Icons.auto_awesome_outlined,
         iconColor: iconColor,
         title: '界面风格',
-        subtitle: 'Prism UI、Material 3 或 Miuix',
+        subtitle: '在 Prism UI 与 Miuix 之间切换',
         trailing: _ValueTrailing(
           text: tm.currentUiModeName,
           chevron: miuix ? Icons.unfold_more : null,
@@ -115,15 +117,6 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
             value: tm.prismGlass,
             onChanged: tm.setPrismGlass,
           ),
-        if (tm.isMaterial3)
-          _ThemeRow(
-            icon: Icons.tonality_outlined,
-            iconColor: iconColor,
-            title: '调色板风格',
-            subtitle: '调整配色的明度与饱和度',
-            trailing: _ValueTrailing(text: tm.paletteStyle.displayName),
-            onTap: _pickPaletteStyle,
-          ),
       ],
       _ThemeSwitchRow(
         icon: Icons.swipe_outlined,
@@ -141,17 +134,14 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
       ),
     ];
 
-    return Scaffold(
-      appBar: tm.isMaterial3
-          ? const AdaptiveTopAppBar(title: Text('主题设置'))
-          : null,
+    return CampusScaffold(
+      appBar: const AdaptiveTopAppBar(title: Text('主题设置')),
       body: ListView(
         padding: EdgeInsets.only(
-          top: tm.isMaterial3 ? 12 : MediaQuery.viewPaddingOf(context).top,
+          top: 12,
           bottom: adaptiveBottomPadding(context, withSubBar: false),
         ),
         children: <Widget>[
-          if (!tm.isMaterial3) const AdaptivePageHeader(title: '主题设置'),
           if (miuix)
             // Miuix：一整张卡片包住所有行，行间不加分隔线。
             Padding(
@@ -173,25 +163,6 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
     );
   }
 
-  Future<void> _pickPaletteStyle() async {
-    final style = await showAdaptiveChoiceDialog<PaletteStyle>(
-      context: context,
-      title: '调色板风格',
-      current: _themeManager.paletteStyle,
-      options: [
-        for (final item in PaletteStyle.values)
-          AdaptiveChoice(
-            value: item,
-            label: item.displayName,
-            summary: item.summary,
-          ),
-      ],
-    );
-    if (style != null) {
-      await _themeManager.setPaletteStyle(style);
-    }
-  }
-
   Future<void> _pickUiMode() async {
     final mode = await showAdaptiveChoiceDialog<UiMode>(
       context: context,
@@ -207,11 +178,6 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
           value: UiMode.miuix,
           label: 'Miuix',
           summary: 'HyperOS 风格：悬浮玻璃胶囊底栏与弹簧动效',
-        ),
-        AdaptiveChoice(
-          value: UiMode.material3,
-          label: 'Material 3',
-          summary: 'Google 原生规范：贴底导航栏与标准控件',
         ),
       ],
     );
@@ -387,7 +353,7 @@ class _ThemeScaleRow extends StatelessWidget {
           icon: icon,
           iconColor: iconColor,
           title: '界面缩放',
-          subtitle: '调整应用内文字大小',
+          subtitle: '在系统字号基础上调整',
           trailing: _ValueTrailing(text: '${(clamped * 100).round()}%'),
         ),
         Padding(
@@ -409,7 +375,6 @@ class _ThemeScaleRow extends StatelessWidget {
                   min: min,
                   max: max,
                   label: '${(clamped * 100).round()}%',
-                  materialScale: true,
                   onChanged: onChanged,
                 ),
         ),
@@ -425,13 +390,11 @@ class _ScaleSlider extends StatelessWidget {
     this.min = 0,
     this.max = 1,
     this.label,
-    this.materialScale = false,
   });
   final double value;
   final double min;
   final double max;
   final String? label;
-  final bool materialScale;
   final ValueChanged<double> onChanged;
 
   @override
@@ -445,15 +408,11 @@ class _ScaleSlider extends StatelessWidget {
         onChanged: onChanged,
       );
     }
-    return Slider(
-      // Flutter 3.50 still defaults to the old round thumb when not opted in.
-      // ignore: deprecated_member_use
-      year2023: materialScale ? false : null,
+    return mx.MiuixSlider(
       value: value,
       min: min,
       max: max,
-      label: label,
-      onChanged: onChanged,
+      onValueChanged: onChanged,
     );
   }
 }

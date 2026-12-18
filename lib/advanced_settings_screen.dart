@@ -1,3 +1,5 @@
+import 'design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -252,7 +254,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(title: const Text('高级')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),

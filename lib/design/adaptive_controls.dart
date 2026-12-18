@@ -34,7 +34,7 @@ class CampusInput extends StatelessWidget {
     final label = d.labelText ?? d.hintText ?? '';
     switch (ThemeManager().uiMode) {
       case UiMode.prism:
-        return Semantics(
+        final input = Semantics(
           label: label,
           child: p.TextField(
             controller: controller,
@@ -48,7 +48,7 @@ class CampusInput extends StatelessWidget {
             onSubmitted: onSubmitted,
             onChanged: onChanged,
             decoration: p.InputDecoration(
-              hintText: label,
+              hintText: d.hintText ?? (d.labelText == null ? label : null),
               prefixIcon: d.prefixIcon,
               suffixIcon: d.suffixIcon,
               prefixText: d.prefixText,
@@ -59,8 +59,23 @@ class CampusInput extends StatelessWidget {
             ),
           ),
         );
+        if (d.labelText == null) return input;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                d.labelText!,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+            ),
+            const SizedBox(height: 6),
+            input,
+          ],
+        );
       case UiMode.miuix:
-        return mx.MiuixTextField(
+        final input = mx.MiuixTextField(
           controller: controller,
           autofocus: autofocus,
           obscureText: obscureText,
@@ -79,19 +94,27 @@ class CampusInput extends StatelessWidget {
               d.suffixIcon ??
               (d.suffixText == null ? null : Text(d.suffixText!)),
         );
-      case UiMode.material3:
-        return TextField(
-          controller: controller,
-          autofocus: autofocus,
-          obscureText: obscureText,
-          autocorrect: !obscureText,
-          enableSuggestions: !obscureText,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          maxLines: maxLines,
-          decoration: d,
+        final caption = d.errorText ?? d.helperText;
+        if (caption == null) return input;
+        final scheme = Theme.of(context).colorScheme;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            input,
+            const SizedBox(height: 6),
+            Semantics(
+              liveRegion: d.errorText != null,
+              child: Text(
+                caption,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: d.errorText == null
+                      ? scheme.onSurfaceVariant
+                      : scheme.error,
+                ),
+              ),
+            ),
+          ],
         );
     }
   }
@@ -133,14 +156,6 @@ class CampusCheckbox extends StatelessWidget {
           enabled: onChanged != null,
           insideMargin: const EdgeInsets.symmetric(vertical: 10),
         );
-      case UiMode.material3:
-        return CheckboxListTile(
-          title: Text(title),
-          value: value,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
-        );
     }
   }
 }
@@ -162,11 +177,6 @@ class CampusProgress extends StatelessWidget {
       UiMode.prism => p.ActivityIndicator(color: tint),
       UiMode.miuix => mx.MiuixInfiniteProgressIndicator(
         color: tint ?? mx.MiuixTheme.of(context).colors.primary,
-      ),
-      UiMode.material3 => CircularProgressIndicator(
-        color: color,
-        strokeWidth: strokeWidth,
-        valueColor: valueColor,
       ),
     };
   }
@@ -195,12 +205,6 @@ class CampusLinearProgress extends StatelessWidget {
       UiMode.miuix => mx.MiuixLinearProgressIndicator(
         progress: value,
         height: minHeight,
-      ),
-      UiMode.material3 => LinearProgressIndicator(
-        value: value,
-        minHeight: minHeight,
-        backgroundColor: backgroundColor,
-        valueColor: valueColor,
       ),
     };
   }
@@ -330,16 +334,6 @@ class CampusRow extends StatelessWidget {
             ),
           ],
         );
-      case UiMode.material3:
-        return ListTile(
-          title: title,
-          subtitle: subtitle,
-          leading: leading,
-          trailing: trailing,
-          contentPadding: contentPadding,
-          dense: dense ? true : null,
-          onTap: onTap,
-        );
     }
   }
 }
@@ -369,17 +363,6 @@ class _CampusExpansionState extends State<CampusExpansion> {
 
   @override
   Widget build(BuildContext context) {
-    if (ThemeManager().isMaterial3) {
-      return ExpansionTile(
-        title: widget.title,
-        subtitle: widget.subtitle,
-        leading: widget.leading,
-        trailing: widget.trailing,
-        initiallyExpanded: _open,
-        onExpansionChanged: (value) => _open = value,
-        children: widget.children,
-      );
-    }
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);
@@ -424,7 +407,6 @@ class CampusDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (ThemeManager().uiMode) {
-    UiMode.material3 => Divider(height: height),
     UiMode.prism => p.Divider(height: height ?? 16),
     UiMode.miuix => SizedBox(
       height: height ?? 16,
@@ -496,21 +478,23 @@ class CampusTap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (ThemeManager().uiMode) {
-    UiMode.material3 => InkWell(
-      onTap: onTap,
-      borderRadius: borderRadius,
-      child: child,
-    ),
     UiMode.prism => p.PressRegion(
       onTap: onTap,
       overlay: p.PressRegion.pressOverlay,
+      shape: borderRadius == null
+          ? null
+          : RoundedSuperellipseBorder(borderRadius: borderRadius!),
       child: child,
     ),
-    UiMode.miuix => mx.MiuixPressable(onPressed: onTap, child: child),
+    UiMode.miuix => mx.MiuixPressable(
+      onPressed: onTap,
+      borderRadius: borderRadius,
+      child: child,
+    ),
   };
 }
 
-/// Material 3 沿用框架头像。其余模式下沿用本套组件的表面与文字色。
+/// 头像使用当前主题的表面和文字色。
 class CampusAvatar extends StatelessWidget {
   const CampusAvatar({
     super.key,
@@ -527,14 +511,6 @@ class CampusAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mode = ThemeManager().uiMode;
-    if (mode == UiMode.material3) {
-      return CircleAvatar(
-        radius: radius,
-        child: child,
-        backgroundImage: backgroundImage,
-        backgroundColor: backgroundColor,
-      );
-    }
     final c = Theme.of(context).colorScheme;
     final content = SizedBox.square(
       dimension: radius * 2,

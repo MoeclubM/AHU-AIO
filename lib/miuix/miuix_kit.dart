@@ -1722,7 +1722,7 @@ abstract final class MiuixTopAppBarDefaults {
   static const double actionIconPadding = 16;
 
   /// 图标按钮的触摸区边长。
-  static const double iconButtonSize = 40;
+  static const double iconButtonSize = 48;
 
   /// 图标本身尺寸。
   static const double iconSize = 24;
@@ -1765,62 +1765,44 @@ class MiuixTopAppBar extends StatelessWidget implements PreferredSizeWidget {
     final MiuixThemeData theme = MiuixTheme.of(context);
     final MiuixColors c = theme.colors;
 
-    // 官方 SmallTopAppBar 的标题规格：title3 + w500 + 字重偏移。
-    final TextStyle titleStyle = theme.textStyles.title3
-        .copyWith(color: titleColor ?? c.onSurface, fontWeight: FontWeight.w500)
-        .withMiuixWeight(theme.fontWeightAdjustment);
+    final titleStyle =
+        (Theme.of(context).textTheme.titleMedium ?? const TextStyle())
+            .merge(theme.textStyles.title3)
+            .copyWith(
+              color: titleColor ?? c.onSurface,
+              fontWeight: FontWeight.w500,
+            )
+            .withMiuixWeight(theme.fontWeightAdjustment);
 
-    // 两侧槽位按「图标按钮 + 内边距」预留，使标题在视觉上居中且永不与图标重叠。
-    const double navSlot =
-        MiuixTopAppBarDefaults.navigationIconPadding +
-        MiuixTopAppBarDefaults.iconButtonSize;
-    const double actionSlot =
-        MiuixTopAppBarDefaults.actionIconPadding +
-        MiuixTopAppBarDefaults.iconButtonSize;
-
-    final Widget bar = Row(
-      children: <Widget>[
-        SizedBox(
-          width: navSlot,
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: MiuixTopAppBarDefaults.navigationIconPadding,
+    final Widget bar = NavigationToolbar(
+      centerMiddle: true,
+      middleSpacing: 12,
+      leading: navigationIcon == null
+          ? null
+          : Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: navigationIcon,
+            ),
+      middle: DefaultTextStyle(
+        style: titleStyle,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        child: title ?? const SizedBox.shrink(),
+      ),
+      trailing: actions.isEmpty
+          ? null
+          : ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .55,
               ),
-              child: navigationIcon ?? const SizedBox.shrink(),
-            ),
-          ),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MiuixTopAppBarDefaults.titlePadding,
-            ),
-            child: DefaultTextStyle(
-              style: titleStyle,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              child: title ?? const SizedBox.shrink(),
-            ),
-          ),
-        ),
-        SizedBox(
-          // 无论有没有操作图标都占满槽位，否则标题会偏离中心。
-          width: actionSlot,
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: MiuixTopAppBarDefaults.actionIconPadding,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: actions),
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
             ),
-          ),
-        ),
-      ],
     );
 
     // 与 Material AppBar 的 primary 行为一致：状态栏高度由顶栏自己吃掉，
@@ -2017,6 +1999,7 @@ class MiuixIconButton extends StatefulWidget {
 
 class _MiuixIconButtonState extends State<MiuixIconButton> {
   bool _pressed = false;
+  bool _focused = false;
 
   void _set(bool v) {
     if (_pressed == v) return;
@@ -2042,19 +2025,38 @@ class _MiuixIconButtonState extends State<MiuixIconButton> {
 
     if (!enabled) return content;
 
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _set(true),
-        onTapUp: (_) => _set(false),
-        onTapCancel: () => _set(false),
-        onTap: widget.onPressed,
-        child: AnimatedScale(
-          scale: _pressed ? 0.88 : 1,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          child: content,
+    return FocusableActionDetector(
+      onShowFocusHighlight: (value) => setState(() => _focused = value),
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onPressed?.call();
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => _set(true),
+          onTapUp: (_) => _set(false),
+          onTapCancel: () => _set(false),
+          onTap: widget.onPressed,
+          child: AnimatedScale(
+            scale: _pressed ? 0.88 : 1,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: _focused ? Border.all(color: color, width: 2) : null,
+              ),
+              child: content,
+            ),
+          ),
         ),
       ),
     );

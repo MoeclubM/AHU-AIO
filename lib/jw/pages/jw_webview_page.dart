@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -102,7 +104,8 @@ class _JwWebViewPageState extends State<JwWebViewPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
+      edgeToEdge: true,
       appBar: AdaptiveTopAppBar(
         title: Text(widget.title),
         actions: [

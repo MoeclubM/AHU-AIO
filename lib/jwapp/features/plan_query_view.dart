@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -65,7 +67,7 @@ class _PlanQueryPageState extends State<PlanQueryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(
         title: const Text('培养方案查询'),
         actions: [

@@ -1,4 +1,6 @@
 // ignore_for_file: sized_box_for_whitespace, unnecessary_brace_in_string_interps, unused_local_variable
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api/getplan.dart';
@@ -53,7 +55,7 @@ class _AcademicWarningPageState extends State<AcademicWarningPage>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
+    return CampusScaffold(
       appBar: AdaptiveTopAppBar(
         title: const Text('培养方案完成情况'),
         actions: [

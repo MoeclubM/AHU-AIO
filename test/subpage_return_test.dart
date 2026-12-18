@@ -28,6 +28,9 @@ void main() {
   testWidgets('Subpage push and pop maintains valid bottom bar without tap', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 790);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       const MaterialApp(themeMode: ThemeMode.light, home: MainLayoutScreen()),
     );

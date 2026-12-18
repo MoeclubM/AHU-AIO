@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -124,7 +126,8 @@ class _ClassroomSchedulePageState extends State<ClassroomSchedulePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
+      wide: true,
       appBar: AdaptiveTopAppBar(
         title: const Text('教室课表'),
         actions: [
@@ -468,7 +471,8 @@ class _ClassroomScheduleDetailPageState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return CampusScaffold(
+      wide: true,
       appBar: AdaptiveTopAppBar(title: Text('${widget.roomName} - 课表')),
       body: CampusRefresh(
         onRefresh: _loadScheduleData,

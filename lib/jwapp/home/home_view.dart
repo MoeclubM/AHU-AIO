@@ -1,3 +1,5 @@
+import '../../design/campus_scaffold.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -106,7 +108,7 @@ class _HomePageState extends State<HomePage>
       value: _logic,
       child: DefaultTabController(
         length: 2,
-        child: Scaffold(
+        child: CampusScaffold(
           appBar: widget.embed
               ? null
               : AdaptiveTopAppBar(
