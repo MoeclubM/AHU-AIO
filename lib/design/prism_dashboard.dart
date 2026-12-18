@@ -15,7 +15,12 @@ abstract final class CampusPrismLayout {
 
   static EdgeInsets padding(BuildContext context, {double top = 12}) {
     final gutter = CampusPrismLayout.gutter(MediaQuery.sizeOf(context).width);
-    return EdgeInsets.fromLTRB(gutter, top, gutter, 24);
+    return EdgeInsets.fromLTRB(
+      gutter,
+      top,
+      gutter,
+      24 + prism.BottomInsetScope.of(context),
+    );
   }
 }
 

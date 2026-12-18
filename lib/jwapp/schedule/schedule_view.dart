@@ -178,7 +178,11 @@ class _SchedulePageState extends State<SchedulePage>
                     ),
                   if (errorText.isNotEmpty) _buildErrorNotice(errorText),
                   _buildScheduleTable(),
-                  SizedBox(height: widget.embed ? 88 : 20),
+                  SizedBox(
+                    height: widget.embed && isMiuixUi()
+                        ? 88
+                        : math.max(20.0, adaptiveBottomPadding(context)),
+                  ),
                 ],
               ),
             ),

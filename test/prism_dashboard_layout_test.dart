@@ -1,4 +1,5 @@
 import 'package:ahu_aio/app_settings_screen.dart';
+import 'package:ahu_aio/adaptive_ui.dart';
 import 'package:ahu_aio/design/campus_navigation.dart';
 import 'package:ahu_aio/design/campus_theme.dart';
 import 'package:ahu_aio/design/prism_dashboard.dart';
@@ -144,6 +145,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Prism paints above the scroll viewport and clears its last item',
+    (tester) async {
+      const viewport = Key('home-scroll-viewport');
+      const last = Key('last-action');
+      var presses = 0;
+      await show(
+        tester,
+        const Size(320, 650),
+        CampusNavigation(
+          mode: UiMode.prism,
+          selected: 0,
+          onSelected: (_) {},
+          child: Builder(
+            builder: (context) => ListView(
+              key: viewport,
+              padding: adaptivePagePadding(context),
+              children: [
+                const SizedBox(height: 720),
+                TextButton(
+                  key: last,
+                  onPressed: () => presses++,
+                  child: const Text('最后的操作'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        textScale: 1.5,
+      );
+      tester.view.padding = const FakeViewPadding(bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+      await tester.pumpAndSettle();
+      final dock = find.byType(prism.NavigationDock);
+      expect(tester.getRect(find.byKey(viewport)).bottom, 650);
+      expect(tester.getRect(dock).bottom, 650);
+      expect(
+        tester.getRect(find.byType(prism.FloatingNavigationBar)).bottom,
+        650 - 34,
+      );
+      await tester.drag(find.byKey(viewport), const Offset(0, -550));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byKey(last)).bottom,
+        lessThan(tester.getRect(dock).top),
+      );
+      await tester.tap(find.byKey(last));
+      expect(presses, 1);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      expect(dock, findsNothing);
+      expect(tester.getRect(find.byKey(viewport)).bottom, 410);
+      tester.view.viewInsets = const FakeViewPadding();
+      await tester.pumpAndSettle();
+      expect(dock, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('actual settings opens theme settings from the Prism shell', (
     tester,
   ) async {
@@ -161,6 +221,10 @@ void main() {
     await tester.tap(find.text('个性化与主题'));
     await tester.pumpAndSettle();
     expect(find.text('界面风格'), findsOneWidget);
+    expect(find.byType(prism.NavigationDock), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(prism.NavigationDock), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

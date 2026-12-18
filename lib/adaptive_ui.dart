@@ -17,11 +17,12 @@ bool isPrismUi() => ThemeManager().isPrism;
 
 /// 内容页底部预留高度。
 ///
-/// Miuix 悬浮底栏会盖住内容，需要为其（主栏 + 二级栏 + 官方底部间距）预留；
-/// Miuix 贴底栏与 MD3 的贴底栏都由 Scaffold 自动避让，只需少量留白。
+/// Prism 悬浮栏的高度由根导航告知滚动内容；独立页面不继承该留白。
+/// Miuix 悬浮底栏为主栏和二级栏预留空间，贴底栏由 Scaffold 自动避让。
 /// [withSubBar] 为 false 时只预留主底栏高度（如设置页这类没有二级栏的页面）。
 double adaptiveBottomPadding(BuildContext context, {bool withSubBar = true}) {
   final tm = ThemeManager();
+  if (tm.isPrism) return 16 + prism.BottomInsetScope.of(context);
   final bool floating = tm.isMiuix && tm.enableBottomBarTransparent;
   if (!floating) return 16;
   final base =

@@ -62,6 +62,7 @@ class _CampusNavigationState extends State<CampusNavigation> {
     final isPrism = widget.mode == UiMode.prism;
     final wide = CampusNavigation.usesWideLayout(size);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showPrismDock = isPrism && !wide && !keyboard;
     final index = widget.selected;
     final onSelected = widget.onSelected;
     final extended = _expanded ?? size.width >= 1000;
@@ -71,91 +72,51 @@ class _CampusNavigationState extends State<CampusNavigation> {
           ? null
           : prism.SurfaceLevel.page.colorOf(colors),
       body: FocusTraversalGroup(
-        child: Row(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            if (wide)
-              if (isPrism)
-                ColoredBox(
-                  color: prism.SurfaceLevel.card.colorOf(colors!),
-                  child: SafeArea(
-                    right: false,
-                    child: prism.NavigationSidebar(
-                      destinations: [
-                        for (final (i, label) in labels.indexed)
-                          prism.SidebarDestination(
-                            glyph: _glyphs[i],
-                            label: label,
-                          ),
-                      ],
-                      selectedIndex: index,
-                      expanded: extended,
-                      onSelected: onSelected,
-                      onToggle: () => setState(() => _expanded = !extended),
-                    ),
-                  ),
-                )
-              else
-                SizedBox(
-                  width: 192,
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: SafeArea(
-                      right: false,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 12, 12, 16),
-                            child: Text(
-                              'AHU AIO',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          for (final (i, label) in labels.indexed)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: Semantics(
-                                  selected: index == i,
-                                  child: mx.MiuixBasicComponent(
-                                    title: label,
-                                    startAction: Icon(icons[i]),
-                                    holdDownState: index == i,
-                                    onClick: () => onSelected(i),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+            prism.BottomInsetScope(
+              inset: showPrismDock ? prism.NavigationDock.insetOf(context) : 0,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: showPrismDock,
+                child: _contents(
+                  wide: wide,
+                  isPrism: isPrism,
+                  index: index,
+                  extended: extended,
+                  colors: colors,
+                ),
+              ),
+            ),
+            // A Scaffold footer never sees the scrolling pixels behind it.
+            // Keep the dock above the full-height page, as FlClash does.
+            if (showPrismDock)
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: prism.NavigationDock(
+                    destinations: [
+                      for (final (i, label) in labels.indexed)
+                        prism.NavigationDockDestination(
+                          glyph: _glyphs[i],
+                          label: label,
+                        ),
+                    ],
+                    selectedIndex: index,
+                    onSelected: onSelected,
                   ),
                 ),
-            if (wide && isPrism)
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: colors!.outlineVariant,
               ),
-            Expanded(child: widget.child),
           ],
         ),
       ),
-      bottomNavigationBar: wide || keyboard
+      bottomNavigationBar: wide || keyboard || isPrism
           ? null
-          : isPrism
-          ? prism.NavigationDock(
-              destinations: [
-                for (final (i, label) in labels.indexed)
-                  prism.NavigationDockDestination(
-                    glyph: _glyphs[i],
-                    label: label,
-                  ),
-              ],
-              selectedIndex: index,
-              onSelected: onSelected,
-            )
           : MiuixNavigationBar(
               children: [
                 for (final (i, label) in labels.indexed)
@@ -167,6 +128,83 @@ class _CampusNavigationState extends State<CampusNavigation> {
                   ),
               ],
             ),
+    );
+  }
+
+  Widget _contents({
+    required bool wide,
+    required bool isPrism,
+    required int index,
+    required bool extended,
+    required prism.ColorScheme? colors,
+  }) {
+    final onSelected = widget.onSelected;
+    return Row(
+      children: [
+        if (wide)
+          if (isPrism)
+            ColoredBox(
+              color: prism.SurfaceLevel.card.colorOf(colors!),
+              child: SafeArea(
+                right: false,
+                child: prism.NavigationSidebar(
+                  destinations: [
+                    for (final (i, label) in labels.indexed)
+                      prism.SidebarDestination(glyph: _glyphs[i], label: label),
+                  ],
+                  selectedIndex: index,
+                  expanded: extended,
+                  onSelected: onSelected,
+                  onToggle: () => setState(() => _expanded = !extended),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              width: 192,
+              child: ColoredBox(
+                color: Theme.of(context).colorScheme.surface,
+                child: SafeArea(
+                  right: false,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 12, 16),
+                        child: Text(
+                          'AHU AIO',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      for (final (i, label) in labels.indexed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Semantics(
+                              selected: index == i,
+                              child: mx.MiuixBasicComponent(
+                                title: label,
+                                startAction: Icon(icons[i]),
+                                holdDownState: index == i,
+                                onClick: () => onSelected(i),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        if (wide && isPrism)
+          VerticalDivider(
+            width: 1,
+            thickness: 1,
+            color: colors!.outlineVariant,
+          ),
+        Expanded(child: widget.child),
+      ],
     );
   }
 }
