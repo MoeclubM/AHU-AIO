@@ -227,7 +227,7 @@ jobs:
           [[ ${#apps[@]} -eq 1 ]]
           codesign --verify --strict "${apps[0]}"
           plist="$RUNNER_TEMP/ahu-release-entitlements.plist"
-          codesign -d --entitlements - "${apps[0]}" > "$plist"
+          codesign -d --entitlements - --xml "${apps[0]}" | plutil -convert xml1 -o "$plist" -
           for key in com.apple.security.app-sandbox com.apple.security.network.client; do
             [[ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist")" == true ]]
           done
