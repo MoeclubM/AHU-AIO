@@ -76,8 +76,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(calls, 1);
         expect(find.text('重试'), findsNothing);
+        expect(find.byType(QrImageView), findsOneWidget);
         expect(
-          tester.widget<QrImageView>(find.byType(QrImageView)).data,
+          tester.widget<FinanceQrDisplay>(find.byType(FinanceQrDisplay)).code,
           syntheticCode,
         );
         final size = tester.getSize(
