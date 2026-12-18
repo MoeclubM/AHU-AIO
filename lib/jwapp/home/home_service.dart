@@ -20,8 +20,11 @@ class HomePageLogic extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get currentError => _currentError;
 
-  HomePageLogic() {
-    _fetchData();
+  final DateTime Function() _now;
+
+  HomePageLogic({DateTime Function()? now, bool autoFetch = true})
+    : _now = now ?? DateTime.now {
+    if (autoFetch) _fetchData();
   }
 
   /// 获取数据，支持缓存和错误处理
@@ -176,8 +179,8 @@ class HomePageLogic extends ChangeNotifier {
   ({DateTime start, DateTime end})? _resolveCourseTimeRange(
     Map<String, dynamic> course,
     String targetDate,
+    DateTime now,
   ) {
-    final now = DateTime.now();
     final today =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
@@ -229,9 +232,9 @@ class HomePageLogic extends ChangeNotifier {
 
   /// 检查课程是否正在进行（当前时间处于开课与结课之间）
   bool isCourseOngoing(Map<String, dynamic> course, String targetDate) {
-    final range = _resolveCourseTimeRange(course, targetDate);
+    final now = _now();
+    final range = _resolveCourseTimeRange(course, targetDate, now);
     if (range == null) return false;
-    final now = DateTime.now();
     return (now.isAfter(range.start) || now.isAtSameMomentAs(range.start)) &&
         now.isBefore(range.end);
   }
@@ -242,9 +245,9 @@ class HomePageLogic extends ChangeNotifier {
     String targetDate, {
     int thresholdMinutes = 15,
   }) {
-    final range = _resolveCourseTimeRange(course, targetDate);
+    final now = _now();
+    final range = _resolveCourseTimeRange(course, targetDate, now);
     if (range == null) return false;
-    final now = DateTime.now();
     final upcomingThreshold = now.add(Duration(minutes: thresholdMinutes));
     return range.start.isAfter(now) &&
         (range.start.isBefore(upcomingThreshold) ||

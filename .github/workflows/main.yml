@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - '*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: macOS preflight build version (does not publish)
+        required: true
+        default: '1.1.1'
+        type: string
 
 env:
   FLUTTER_VERSION: '3.50.3'
@@ -23,10 +30,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Extract Version from Tag
+      - name: Resolve build version
         id: get-version
+        env:
+          PREFLIGHT_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${{ github.ref_name }}"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            VERSION="$PREFLIGHT_VERSION"
+          else
+            VERSION="$GITHUB_REF_NAME"
+          fi
           VERSION="${VERSION#v}"
           if [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             MAJOR="${BASH_REMATCH[1]}"
@@ -42,6 +55,7 @@ jobs:
           echo "tag=${VERSION}" >> $GITHUB_OUTPUT
 
       - name: Generate Changelog
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         id: get-changelog
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
@@ -61,6 +75,7 @@ jobs:
           } >> $GITHUB_OUTPUT
 
   build-android:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     name: Build Android (arm64)
     runs-on: ubuntu-latest
     needs: get-version
@@ -156,6 +171,7 @@ jobs:
           if-no-files-found: error
 
   build-linux:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     name: Build Linux
     runs-on: ubuntu-latest
     needs: get-version
@@ -183,6 +199,7 @@ jobs:
           if-no-files-found: error
 
   build-windows:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     name: Build Windows
     runs-on: windows-latest
     needs: get-version
@@ -244,6 +261,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     name: Create GitHub Release
     needs: [get-version, build-android, build-linux, build-windows, build-macos]
     runs-on: ubuntu-latest

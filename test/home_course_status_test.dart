@@ -1,21 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ahu_aio/jwapp/home/home_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('HomePageLogic 课程状态细分测试', () {
+    final now = DateTime(2026, 12, 18, 12);
+    const today = '2026-12-18';
     late HomePageLogic logic;
 
     setUp(() {
-      SharedPreferences.setMockInitialValues({});
-      logic = HomePageLogic();
+      logic = HomePageLogic(now: () => now, autoFetch: false);
     });
 
-    final now = DateTime.now();
-    final today =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    tearDown(() => logic.dispose());
 
     String formatTime(DateTime dt) {
       return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
@@ -79,6 +77,33 @@ void main() {
       expect(logic.isCourseOngoing(course, today), isFalse);
       expect(logic.isCourseUpcoming(course, today), isFalse);
       expect(logic.isCourseOngoingOrUpcoming(course, today), isFalse);
+    });
+
+    test('开课时刻算正在进行，结课时刻不算', () {
+      final starting = {'startTime': '12:00', 'endTime': '13:00'};
+      final ending = {'startTime': '11:00', 'endTime': '12:00'};
+
+      expect(logic.isCourseOngoing(starting, today), isTrue);
+      expect(logic.isCourseUpcoming(starting, today), isFalse);
+      expect(logic.isCourseOngoingOrUpcoming(ending, today), isFalse);
+    });
+
+    test('提前高亮包含整 15 分钟，不包含 15 分钟零 1 秒', () {
+      final course = {'startTime': '12:15', 'endTime': '13:00'};
+      final earlier = HomePageLogic(
+        now: () => now.subtract(const Duration(seconds: 1)),
+        autoFetch: false,
+      );
+      addTearDown(earlier.dispose);
+
+      expect(logic.isCourseUpcoming(course, today), isTrue);
+      expect(earlier.isCourseUpcoming(course, today), isFalse);
+    });
+
+    test('非当天的同时间课程不高亮', () {
+      final course = {'startTime': '11:40', 'endTime': '12:40'};
+
+      expect(logic.isCourseOngoingOrUpcoming(course, '2026-12-17'), isFalse);
     });
   });
 }
