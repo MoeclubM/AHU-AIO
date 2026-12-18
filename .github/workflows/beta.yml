@@ -133,6 +133,23 @@ jobs:
           KEYSTORE_FILE: ${{ env.KEYSTORE_FILE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
 
+      - name: Verify beta APK identity
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          export LC_ALL=C
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$signer"
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          apk_certs=$("$signer" verify --print-certs "$apk")
+          apk_sha=$(awk '/^Signer #1 certificate SHA-256 digest:/{print tolower($NF); exit}' <<< "$apk_certs")
+          key_sha=$(keytool -list -v -keystore android/app/release-key.jks -storepass "$KEYSTORE_PASSWORD" -alias ahu-aio | awk '/SHA256:/{gsub(":","",$NF); print tolower($NF); exit}')
+          [[ "$apk_sha" =~ ^[0-9a-f]{64}$ && "$apk_sha" == "$key_sha" ]]
+          badging=$("$(dirname "$signer")/aapt" dump badging "$apk")
+          package=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
+          [[ "$package" == moe.telecom.ahu_aio ]]
+          printf 'APK package: %s\nSigner SHA-256: %s\n' "$package" "$apk_sha"
+
       - name: Cleanup Keystore
         if: always()
         run: rm -f android/app/release-key.jks

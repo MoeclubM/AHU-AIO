@@ -1,4 +1,5 @@
 import '../../design/campus_scaffold.dart';
+import '../../design/campus_status_panel.dart';
 
 import 'dart:convert';
 
@@ -205,9 +206,12 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
     super.build(context);
     return CampusScaffold(
       appBar: widget.embed ? null : AdaptiveTopAppBar(title: const Text('一码通')),
-      body: _loading
-          ? const Center(child: CampusProgress())
-          : CampusRefresh(
+      body: FinancePayCodeFrame(
+        loading: _loading,
+        code: _oneCode,
+        error: _error,
+        onRetry: _load,
+        ready: (context) => CampusRefresh(
               onRefresh: _refreshCode,
               child: ListView(
                 padding: adaptivePagePadding(context, horizontal: 16, top: 12),
@@ -220,6 +224,7 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
                 ],
               ),
             ),
+      ),
     );
   }
 
@@ -350,11 +355,11 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
             ),
             child: Column(
               children: [
-                _buildQrBox(colorScheme),
+                FinanceQrDisplay(code: _oneCode),
                 if (_oneCode != null && _error != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '刷新失败：$_error',
+                    '没能刷新付款码，请重试。上次生成的码可能已过期。',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: colorScheme.error, fontSize: 12),
                   ),
@@ -410,68 +415,6 @@ class _FinancePayCodePageState extends State<FinancePayCodePage>
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildQrBox(ColorScheme colorScheme) {
-    if (_oneCode == null && _error != null) {
-      return SizedBox(
-        width: 260,
-        height: 260,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline, color: colorScheme.error, size: 38),
-              const SizedBox(height: 10),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: colorScheme.error),
-              ),
-              const SizedBox(height: 12),
-              AdaptivePrimaryButton(
-                minimumSize: const Size(120, 40),
-                onPressed: _load,
-                child: const Text('重试'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    if (_oneCode == null) {
-      return const SizedBox(
-        width: 260,
-        height: 260,
-        child: Center(child: CampusProgress()),
-      );
-    }
-    final bool miuix = isMiuixUi();
-    return Container(
-      width: 260,
-      height: 260,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: miuix
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-      ),
-      child: QrImageView(
-        data: _oneCode!,
-        version: QrVersions.auto,
-        errorCorrectionLevel: QrErrorCorrectLevel.L,
-        backgroundColor: Colors.white,
-        errorStateBuilder: (_, error) => Center(child: Text('二维码生成失败：$error')),
       ),
     );
   }
@@ -572,4 +515,83 @@ class _OneCodeData {
     required this.barcode,
     required this.expires,
   });
+}
+
+/// Separates retry and pending states from the QR canvas and payment summary.
+class FinancePayCodeFrame extends StatelessWidget {
+  const FinancePayCodeFrame({
+    super.key,
+    required this.loading,
+    required this.code,
+    required this.error,
+    required this.onRetry,
+    required this.ready,
+  });
+
+  final bool loading;
+  final String? code;
+  final String? error;
+  final VoidCallback onRetry;
+  final WidgetBuilder ready;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CampusProgress());
+    if (code == null && error != null) {
+      return CampusStatusPanel(
+        title: '没能加载一码通',
+        detail: '请检查网络，或稍后重试。未生成付款码。',
+        isError: true,
+        onRetry: onRetry,
+      );
+    }
+    return ready(context);
+  }
+}
+
+/// Retains an equal-sided QR surface even when the parent is narrower than
+/// the usual 260dp presentation. The white quiet zone works in both themes.
+class FinanceQrDisplay extends StatelessWidget {
+  const FinanceQrDisplay({super.key, required this.code});
+
+  final String? code;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: code == null
+            ? const Center(child: CampusProgress())
+            : DecoratedBox(
+                key: const Key('finance-qr-surface'),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: isMiuixUi()
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 18,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: QrImageView(
+                    data: code!,
+                    version: QrVersions.auto,
+                    errorCorrectionLevel: QrErrorCorrectLevel.L,
+                    backgroundColor: Colors.white,
+                    errorStateBuilder: (_, _) =>
+                        const Center(child: Text('二维码生成失败，请刷新')),
+                  ),
+                ),
+              ),
+      ),
+    ),
+  );
 }
