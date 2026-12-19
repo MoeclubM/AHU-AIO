@@ -4,6 +4,7 @@ import 'package:ahu_aio/miuix/miuix_kit.dart' show MiuixNavigationBar;
 import 'package:ahu_aio/globals.dart' as globals;
 import 'package:ahu_aio/auth/unified_login_page.dart';
 import 'package:ahu_aio/design/campus_navigation.dart';
+import 'package:ahu_aio/design/campus_theme.dart';
 import 'package:ahu_aio/design/overlays.dart';
 import 'package:ahu_aio/theme_manager.dart';
 import 'package:ahu_aio/theme_settings_screen.dart';
@@ -66,6 +67,50 @@ void main() {
     expect(prefs.getString('idToken'), 'fixture');
     expect(tm.uiScale, 1.2);
     expect(tm.prismGlass, isFalse);
+  });
+
+  testWidgets('Prism registers one glass capture host only when enabled', (
+    tester,
+  ) async {
+    Future<void> pump({
+      UiMode mode = UiMode.prism,
+      bool glass = true,
+      bool reducedMotion = false,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reducedMotion),
+              child: CampusTheme(
+                mode: mode,
+                seed: Colors.indigo,
+                amoled: false,
+                glass: glass,
+                child: const SizedBox.expand(key: Key('glass-content')),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final host = find.ancestor(
+      of: find.byKey(const Key('glass-content')),
+      matching: find.byType(p.LiquidGlassHost),
+    );
+    await pump();
+    expect(host, findsOneWidget);
+    expect(tester.widget<p.LiquidGlassHost>(host).enabled, isTrue);
+    await pump(glass: false);
+    expect(tester.widget<p.LiquidGlassHost>(host).enabled, isFalse);
+    await pump(reducedMotion: true);
+    expect(tester.widget<p.LiquidGlassHost>(host).enabled, isFalse);
+    await pump(mode: UiMode.miuix);
+    expect(host, findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   for (final mode in UiMode.values) {

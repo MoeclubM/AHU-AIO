@@ -38,16 +38,21 @@ class _CampusThemeState extends State<CampusTheme> {
     switch (widget.mode) {
       case UiMode.prism:
         final size = MediaQuery.sizeOf(context);
+        final glassEnabled =
+            widget.glass && !MediaQuery.disableAnimationsOf(context);
         return prism.ViewScope(
           size: size,
           isMobile: size.width < 600,
           child: prism.Theme(
             data: prismData(widget.seed, brightness, widget.amoled),
             child: prism.LiquidGlassScope(
-              enabled: widget.glass && !MediaQuery.disableAnimationsOf(context),
-              child: prism.SurfaceScope(
-                level: prism.SurfaceLevel.page,
-                child: child,
+              enabled: glassEnabled,
+              child: prism.LiquidGlassHost(
+                enabled: glassEnabled,
+                child: prism.SurfaceScope(
+                  level: prism.SurfaceLevel.page,
+                  child: child,
+                ),
               ),
             ),
           ),
