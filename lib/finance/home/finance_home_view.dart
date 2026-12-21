@@ -152,15 +152,6 @@ class _FinanceHomePageState extends State<FinanceHomePage>
       physics: const AlwaysScrollableScrollPhysics(),
       padding: adaptivePagePadding(context, top: 12),
       children: [
-        if (isPrismUi()) ...[
-          const PrismOverviewCard(
-            label: '校园服务',
-            title: '一卡通',
-            description: '查余额、看卡片，也可切换到一码通或充值缴费。',
-            icon: Icons.credit_card_outlined,
-          ),
-          const SizedBox(height: CampusPrismLayout.gap),
-        ],
         PrismDashboardPair(
           first: _buildBalanceCard(),
           second: _buildUserCard(),

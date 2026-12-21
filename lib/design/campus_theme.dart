@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_miuix/miuix.dart' as mx;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
@@ -40,22 +41,46 @@ class _CampusThemeState extends State<CampusTheme> {
         final size = MediaQuery.sizeOf(context);
         final glassEnabled =
             widget.glass && !MediaQuery.disableAnimationsOf(context);
-        return prism.ViewScope(
+        final themed = prism.ViewScope(
           size: size,
           isMobile: size.width < 600,
           child: prism.Theme(
             data: prismData(widget.seed, brightness, widget.amoled),
-            child: prism.LiquidGlassScope(
-              enabled: glassEnabled,
-              child: prism.LiquidGlassHost(
-                enabled: glassEnabled,
-                child: prism.SurfaceScope(
-                  level: prism.SurfaceLevel.page,
-                  child: child,
+            child: Builder(
+              builder: (context) => prism.MeasureScope(
+                measure: prism.Measure.of(
+                  context,
+                  MediaQuery.textScalerOf(context).scale(14) / 14,
+                ),
+                child: prism.LiquidGlassScope(
+                  enabled: glassEnabled,
+                  quality: prism.LiquidGlassQuality.standard,
+                  child: prism.LiquidGlassHost(
+                    enabled: glassEnabled,
+                    child: prism.SurfaceScope(
+                      level: prism.SurfaceLevel.page,
+                      child: child,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
+        );
+        if (defaultTargetPlatform != TargetPlatform.android) return themed;
+        final icons = dark ? Brightness.light : Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: icons,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
+            systemNavigationBarIconBrightness: icons,
+            // Preserve Android's contrast scrim for three-button navigation.
+            systemNavigationBarContrastEnforced: true,
+          ),
+          sized: false,
+          child: themed,
         );
       case UiMode.miuix:
         final colors = mx.miuixColorsFromSeed(seed: widget.seed, dark: dark);
@@ -87,21 +112,13 @@ class _CampusThemeState extends State<CampusTheme> {
 }
 
 prism.ThemeData prismData(Color seed, Brightness brightness, bool amoled) {
-  final scheme = prism.ColorScheme.fromSeed(
+  final scheme = prism.seededColorScheme(
     seedColor: seed,
     brightness: brightness,
     style: prism.ColorStyle.vivid,
   );
   return prism.ThemeData(
-    colorScheme: amoled && brightness == Brightness.dark
-        ? scheme.copyWith(
-            surface: Colors.black,
-            surfaceContainerLowest: Colors.black,
-            surfaceContainerLow: const Color(0xff101114),
-            surfaceContainer: const Color(0xff18191d),
-            surfaceContainerHigh: const Color(0xff202126),
-          )
-        : scheme,
+    colorScheme: prism.ColorSchemeExtension(scheme).toPureBlack(amoled),
   );
 }
 
@@ -120,7 +137,6 @@ ThemeData prismBridge(Color seed, Brightness brightness, bool amoled) {
           primaryContainer: c.primaryContainer,
           onPrimaryContainer: c.onPrimaryContainer,
           secondary: c.secondary,
-          onSecondary: c.onSecondary,
           secondaryContainer: c.secondaryContainer,
           onSecondaryContainer: c.onSecondaryContainer,
           surface: c.surface,

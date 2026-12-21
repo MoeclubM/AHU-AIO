@@ -256,13 +256,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               bottom: adaptiveBottomPadding(context, withSubBar: false),
             ),
       children: [
-        if (prism)
-          const PrismOverviewCard(
-            label: 'AHU AIO',
-            title: '系统设置',
-            description: '个性化、更新与账号管理。',
-            icon: Icons.settings_outlined,
-          ),
         PrismDashboardPair(
           first: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,9 +269,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       ],
     );
     return CampusScaffold(
-      appBar: prism ? null : const AdaptiveTopAppBar(title: Text('系统设置')),
+      appBar: AdaptiveTopAppBar(title: const Text('系统设置'), centerTitle: !prism),
       body: SafeArea(
-        top: prism,
+        top: false,
         bottom: false,
         left: false,
         right: false,

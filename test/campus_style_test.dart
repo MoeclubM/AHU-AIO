@@ -52,6 +52,33 @@ void main() {
     expect(tm.enableLiquidGlass, isTrue);
   });
 
+  test('Prism 默认用 FlClash 红色，保留已选主题色与 Miuix 默认色', () async {
+    expect(tm.keyColor, const Color(0xFFF44847));
+    await tm.setUiMode(UiMode.miuix);
+    expect(tm.keyColor, const Color(0xFF3482FF));
+    await tm.setKeyColor(Colors.teal);
+    await tm.setUiMode(UiMode.prism);
+    await tm.loadThemeMode();
+    expect(tm.keyColor.toARGB32(), Colors.teal.toARGB32());
+  });
+
+  test('Prism 明暗底色使用原生色阶，仅 AMOLED 使用纯黑', () {
+    final light = prismData(Colors.red, Brightness.light, false);
+    final dark = prismData(Colors.red, Brightness.dark, false);
+    final black = prismData(Colors.red, Brightness.dark, true);
+    expect(
+      light.colorScheme.surface.computeLuminance(),
+      greaterThan(dark.colorScheme.surface.computeLuminance()),
+    );
+    expect(dark.colorScheme.surface, isNot(Colors.black));
+    expect(black.colorScheme.surface, const Color(0xFF000000));
+    expect(black.colorScheme.primary, dark.colorScheme.primary);
+    expect(
+      prismBridge(Colors.red, Brightness.dark, true).colorScheme.surface,
+      black.colorScheme.surface,
+    );
+  });
+
   test('旧 MD3 偏好迁移到 Prism，不清除已有账号和缩放', () async {
     SharedPreferences.setMockInitialValues({
       'uiMode': 'material3',
@@ -103,6 +130,12 @@ void main() {
     await pump();
     expect(host, findsOneWidget);
     expect(tester.widget<p.LiquidGlassHost>(host).enabled, isTrue);
+    expect(
+      p.LiquidGlassScope.qualityOf(
+        tester.element(find.byKey(const Key('glass-content'))),
+      ),
+      p.LiquidGlassQuality.standard,
+    );
     await pump(glass: false);
     expect(tester.widget<p.LiquidGlassHost>(host).enabled, isFalse);
     await pump(reducedMotion: true);

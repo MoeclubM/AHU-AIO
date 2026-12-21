@@ -49,12 +49,16 @@ class MyApp extends StatelessWidget {
                 ? lightDynamic.primary
                 : themeManager.keyColor;
 
+            final prismDarkSeed = themeManager.colorMode == ColorMode.monet
+                ? darkDynamic?.primary ?? effectiveKeyColor
+                : effectiveKeyColor;
+
             final ThemeData light;
             final ThemeData dark;
             if (themeManager.isPrism) {
               light = prismBridge(effectiveKeyColor, Brightness.light, false);
               dark = prismBridge(
-                effectiveKeyColor,
+                prismDarkSeed,
                 Brightness.dark,
                 themeManager.isAmoled,
               );
@@ -100,7 +104,11 @@ class MyApp extends StatelessWidget {
                   ),
                   child: CampusTheme(
                     mode: themeManager.uiMode,
-                    seed: effectiveKeyColor,
+                    seed:
+                        themeManager.isPrism &&
+                            Theme.of(context).brightness == Brightness.dark
+                        ? prismDarkSeed
+                        : effectiveKeyColor,
                     amoled: themeManager.isAmoled,
                     glass: themeManager.prismGlass,
                     child: child ?? const SizedBox.shrink(),

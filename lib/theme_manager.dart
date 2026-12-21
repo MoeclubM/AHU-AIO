@@ -74,7 +74,9 @@ class ThemeManager extends ChangeNotifier {
   ThemeManager._internal();
 
   ColorMode _colorMode = ColorMode.system;
-  Color _keyColor = const Color(0xFF3482FF);
+  static const prismDefaultColor = Color(0xFFF44847);
+  static const miuixDefaultColor = Color(0xFF3482FF);
+  Color? _keyColor;
   UiMode _uiMode = UiMode.prism;
   double _uiScale = 1.0;
   bool _predictiveBack = false;
@@ -85,7 +87,8 @@ class ThemeManager extends ChangeNotifier {
   bool _showAppBarTitle = true; // 默认开启
 
   ColorMode get colorMode => _colorMode;
-  Color get keyColor => _keyColor;
+  Color get keyColor =>
+      _keyColor ?? (isPrism ? prismDefaultColor : miuixDefaultColor);
   UiMode get uiMode => _uiMode;
 
   /// 全局界面缩放（仅作用于文字），范围 0.85–1.30。

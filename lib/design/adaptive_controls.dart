@@ -54,24 +54,35 @@ class CampusInput extends StatelessWidget {
               prefixText: d.prefixText,
               suffixText: d.suffixText,
               errorText: d.errorText,
-              helperText: d.helperText,
               filled: true,
             ),
           ),
         );
-        if (d.labelText == null) return input;
+        final helper = d.errorText == null ? d.helperText : null;
+        if (d.labelText == null && helper == null) return input;
+        final theme = Theme.of(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(
-              child: Text(
-                d.labelText!,
-                style: Theme.of(context).textTheme.labelLarge,
+            if (d.labelText case final label?) ...[
+              ExcludeSemantics(
+                child: Text(label, style: theme.textTheme.labelLarge),
               ),
-            ),
-            const SizedBox(height: 6),
+              const SizedBox(height: 6),
+            ],
             input,
+            if (helper != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                helper,
+                style:
+                    d.helperStyle ??
+                    theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
           ],
         );
       case UiMode.miuix:

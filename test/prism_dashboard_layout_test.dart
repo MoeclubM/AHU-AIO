@@ -1,10 +1,14 @@
+import 'dart:ui' as ui;
+
 import 'package:ahu_aio/app_settings_screen.dart';
 import 'package:ahu_aio/adaptive_ui.dart';
 import 'package:ahu_aio/design/campus_navigation.dart';
+import 'package:ahu_aio/design/campus_scaffold.dart';
 import 'package:ahu_aio/design/campus_theme.dart';
 import 'package:ahu_aio/design/prism_dashboard.dart';
 import 'package:ahu_aio/theme_manager.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -32,6 +36,7 @@ void main() {
     Widget child, {
     double textScale = 1,
     Brightness brightness = Brightness.light,
+    bool glass = false,
   }) async {
     tester.view
       ..physicalSize = size
@@ -52,13 +57,13 @@ void main() {
         builder: (context, nav) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(textScale),
-            disableAnimations: true,
+            disableAnimations: !glass,
           ),
           child: CampusTheme(
             mode: UiMode.prism,
             seed: Colors.indigo,
             amoled: false,
-            glass: false,
+            glass: glass,
             child: nav!,
           ),
         ),
@@ -74,13 +79,6 @@ void main() {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PrismOverviewCard(
-            label: '校园学习',
-            title: '安大教务',
-            description: '教学周、通知和常用教务入口。',
-            icon: Icons.school_outlined,
-          ),
-          SizedBox(height: 12),
           PrismDashboardPair(
             first: SizedBox(key: first, height: 80),
             second: SizedBox(key: second, height: 80),
@@ -139,7 +137,7 @@ void main() {
     expect(right.dy, left.dy);
     expect(right.dx, greaterThan(left.dx));
     expect(
-      tester.getSize(find.byType(PrismOverviewCard)).width,
+      tester.getSize(find.byType(PrismDashboardPair)).width,
       lessThanOrEqualTo(CampusPrismLayout.maxContentWidth),
     );
     expect(tester.takeException(), isNull);
@@ -204,6 +202,123 @@ void main() {
     },
   );
 
+  for (final brightness in Brightness.values) {
+    testWidgets('Prism dock samples scrolling page pixels in $brightness', (
+      tester,
+    ) async {
+      const red = Color(0xffe73926);
+      const blue = Color(0xff245bdb);
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      prism.LiquidGlassDebug.lastCapture = null;
+      addTearDown(() => prism.LiquidGlassDebug.lastCapture = null);
+      final home = CampusNavigation(
+        mode: UiMode.prism,
+        selected: 3,
+        onSelected: (_) {},
+        child: PageView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            CampusScaffold(
+              body: ListView.builder(
+                controller: scroll,
+                padding: EdgeInsets.zero,
+                itemExtent: 220,
+                itemCount: 10,
+                itemBuilder: (_, i) => ColoredBox(
+                  color: i.isEven ? red : blue,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await show(
+        tester,
+        const Size(390, 720),
+        home,
+        brightness: brightness,
+        glass: true,
+      );
+      final bar = tester.getRect(find.byType(prism.FloatingNavigationBar));
+      final point = bar.center;
+      // Inside the capsule but outside a label, icon or selected lens.
+      final glassPixel = bar.topLeft + const Offset(30, 8);
+
+      Future<Color> renderedPixel() async {
+        final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final image = (await tester.runAsync(
+          () => layer.toImage(Offset.zero & tester.view.physicalSize),
+        ))!;
+        try {
+          final bytes = (await tester.runAsync(
+            () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+          ))!;
+          final i = (glassPixel.dy.floor() * image.width + glassPixel.dx.floor()) * 4;
+          return Color.fromARGB(
+            bytes.getUint8(i + 3),
+            bytes.getUint8(i),
+            bytes.getUint8(i + 1),
+            bytes.getUint8(i + 2),
+          );
+        } finally {
+          image.dispose();
+        }
+      }
+
+      double change(Color a, Color b) =>
+          (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+
+      Future<Color> sample() async {
+        final capture = prism.LiquidGlassDebug.lastCapture;
+        expect(capture, isNotNull, reason: 'a host must capture the live dock');
+        final pane = capture!.panes.firstWhere(
+          (entry) => entry.pane.contains(point) && entry.pane.width > 220,
+        );
+        final texel =
+            pane.place.topLeft + (point - pane.slot.topLeft) * pane.scale;
+        final bytes = (await tester.runAsync(
+          () => pane.atlas.toByteData(format: ui.ImageByteFormat.rawRgba),
+        ))!;
+        final b = (texel.dy.floor() * pane.atlas.width + texel.dx.floor()) * 4;
+        return Color.fromARGB(
+          bytes.getUint8(b + 3),
+          bytes.getUint8(b),
+          bytes.getUint8(b + 1),
+          bytes.getUint8(b + 2),
+        );
+      }
+
+      // The same dock coordinate moves from a blue row to a red row. This
+      // compares the live texture, not the tint or the presence of a widget.
+      scroll.jumpTo(90);
+      await tester.pump();
+      final before = await sample();
+      final glassBefore = await renderedPixel();
+      scroll.jumpTo(310);
+      await tester.pump();
+      final after = await sample();
+      final glassAfter = await renderedPixel();
+      expect(before.a, greaterThan(0.95));
+      expect(after.a, greaterThan(0.95));
+      expect(before.b - before.r, greaterThan(0.35));
+      expect(after.r - after.b, greaterThan(0.35));
+      expect(change(glassBefore, glassAfter), greaterThan(0.12));
+
+      prism.LiquidGlassDebug.lastCapture = null;
+      await show(tester, const Size(390, 720), home, brightness: brightness);
+      scroll.jumpTo(90);
+      await tester.pump();
+      final solidBefore = await renderedPixel();
+      scroll.jumpTo(310);
+      await tester.pump();
+      final solidAfter = await renderedPixel();
+      expect(prism.LiquidGlassDebug.lastCapture, isNull);
+      expect(change(solidBefore, solidAfter), lessThan(0.03));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('actual settings opens theme settings from the Prism shell', (
     tester,
   ) async {
@@ -218,6 +333,7 @@ void main() {
       ),
     );
     expect(find.text('系统设置'), findsOneWidget);
+    expect(find.text('个性化、更新与账号管理。'), findsNothing);
     await tester.tap(find.text('个性化与主题'));
     await tester.pumpAndSettle();
     expect(find.text('界面风格'), findsOneWidget);

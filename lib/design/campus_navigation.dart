@@ -66,56 +66,80 @@ class _CampusNavigationState extends State<CampusNavigation> {
     final index = widget.selected;
     final onSelected = widget.onSelected;
     final extended = _expanded ?? size.width >= 1000;
-    final colors = isPrism ? prism.Theme.of(context).colorScheme : null;
-    return Scaffold(
-      backgroundColor: colors == null
-          ? null
-          : prism.SurfaceLevel.page.colorOf(colors),
-      body: FocusTraversalGroup(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            prism.BottomInsetScope(
-              inset: showPrismDock ? prism.NavigationDock.insetOf(context) : 0,
-              child: MediaQuery.removePadding(
-                context: context,
-                removeBottom: showPrismDock,
-                child: _contents(
-                  wide: wide,
-                  isPrism: isPrism,
-                  index: index,
-                  extended: extended,
-                  colors: colors,
+    if (isPrism) {
+      final colors = prism.Theme.of(context).colorScheme;
+      final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+      return prism.Surface(
+        // Like FlClash's home shell: the page fill, live viewport and dock
+        // participate in one paint stack and the fill is inside the glass host.
+        color: prism.SurfaceLevel.page.colorOf(colors),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: keyboardHeight),
+            child: MediaQuery.removeViewInsets(
+              context: context,
+              removeBottom: true,
+              child: FocusTraversalGroup(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    prism.BottomInsetScope(
+                      inset: showPrismDock
+                          ? prism.NavigationDock.insetOf(context)
+                          : 0,
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: showPrismDock,
+                        child: _contents(
+                          wide: wide,
+                          isPrism: true,
+                          index: index,
+                          extended: extended,
+                          colors: colors,
+                        ),
+                      ),
+                    ),
+                    if (showPrismDock)
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 0,
+                        child: SafeArea(
+                          top: false,
+                          bottom: false,
+                          child: prism.NavigationDock(
+                            destinations: [
+                              for (final (i, label) in labels.indexed)
+                                prism.NavigationDockDestination(
+                                  glyph: _glyphs[i],
+                                  label: label,
+                                ),
+                            ],
+                            selectedIndex: index,
+                            onSelected: onSelected,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
-            // A Scaffold footer never sees the scrolling pixels behind it.
-            // Keep the dock above the full-height page, as FlClash does.
-            if (showPrismDock)
-              PositionedDirectional(
-                start: 0,
-                end: 0,
-                bottom: 0,
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: prism.NavigationDock(
-                    destinations: [
-                      for (final (i, label) in labels.indexed)
-                        prism.NavigationDockDestination(
-                          glyph: _glyphs[i],
-                          label: label,
-                        ),
-                    ],
-                    selectedIndex: index,
-                    onSelected: onSelected,
-                  ),
-                ),
-              ),
-          ],
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      body: FocusTraversalGroup(
+        child: _contents(
+          wide: wide,
+          isPrism: false,
+          index: index,
+          extended: extended,
+          colors: null,
         ),
       ),
-      bottomNavigationBar: wide || keyboard || isPrism
+      bottomNavigationBar: wide || keyboard
           ? null
           : MiuixNavigationBar(
               children: [

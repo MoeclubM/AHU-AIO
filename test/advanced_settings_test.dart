@@ -231,9 +231,7 @@ void main() {
         final manager = AuthManager();
         await manager.setBehavior(AuthBehavior.independent);
 
-        await tester.pumpWidget(
-          MaterialApp(home: AdvancedSettingsScreen(key: UniqueKey())),
-        );
+        await tester.pumpWidget(host(AdvancedSettingsScreen(key: UniqueKey())));
         await tester.pumpAndSettle();
 
         // Should NOT contain the internal studentId '28475'
@@ -246,9 +244,7 @@ void main() {
           'jwStudentNo': '28475',
         });
 
-        await tester.pumpWidget(
-          MaterialApp(home: AdvancedSettingsScreen(key: UniqueKey())),
-        );
+        await tester.pumpWidget(host(AdvancedSettingsScreen(key: UniqueKey())));
         await tester.pumpAndSettle();
 
         expect(find.text('E02114001'), findsOneWidget);
@@ -270,9 +266,7 @@ void main() {
       final manager = AuthManager();
       await manager.setBehavior(AuthBehavior.unified);
 
-      await tester.pumpWidget(
-        MaterialApp(home: AppSettingsScreen(onSwitchTab: (_) {})),
-      );
+      await tester.pumpWidget(host(AppSettingsScreen(onSwitchTab: (_) {})));
       await tester.pump();
 
       // Check for 高级 card entry and new update section
@@ -304,9 +298,7 @@ void main() {
       });
       await AuthManager().setBehavior(AuthBehavior.independent);
 
-      await tester.pumpWidget(
-        MaterialApp(home: AppSettingsScreen(onSwitchTab: (_) {})),
-      );
+      await tester.pumpWidget(host(AppSettingsScreen(onSwitchTab: (_) {})));
       await tester.pumpAndSettle();
 
       // 「软件更新」分区把退出按钮挤出首屏，先滚动到可见再点。

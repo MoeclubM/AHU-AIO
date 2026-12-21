@@ -176,20 +176,28 @@ class _HomePageState extends State<HomePage>
 
   Widget _buildDateSelector(HomePageLogic logic) {
     final theme = Theme.of(context);
-    if (isPrismUi() &&
-        MediaQuery.sizeOf(context).height >= 640 &&
-        MediaQuery.textScalerOf(context).scale(14) <= 19) {
+    if (isPrismUi()) {
       final gutter = CampusPrismLayout.gutter(MediaQuery.sizeOf(context).width);
-      return CampusTap(
-        onTap: () => _selectDate(context, logic),
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(gutter, 6, gutter, 10),
-          child: PrismOverviewCard(
-            label: '微教务 · 日程',
-            title: _formatSelectedDate(),
-            description: '轻点切换日期',
-            icon: Icons.calendar_month_outlined,
+      return Padding(
+        padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 8),
+        child: AdaptiveCard(
+          onTap: () => _selectDate(context, logic),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.calendar_month_outlined, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _formatSelectedDate(),
+                    style: theme.textTheme.titleSmall,
+                    semanticsLabel: '选择日期，${_formatSelectedDate()}',
+                  ),
+                ),
+                const Icon(Icons.expand_more, size: 18),
+              ],
+            ),
           ),
         ),
       );

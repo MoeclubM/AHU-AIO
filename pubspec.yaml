@@ -51,7 +51,11 @@ dependencies:
   path_provider: ^2.1.6
   material_color_utilities: ^0.13.0
   dynamic_color: ^1.9.0
-  prism_ui: ^0.1.3
+  # Match the exact Prism renderer and palette used by FlClash v0.9.7.
+  prism_ui:
+    git:
+      url: https://github.com/chen08209/prism_ui.git
+      ref: c661c8040033daac613f12e8bedae0f4d061e69f
   flutter_miuix: ^1.4.0
   package_info_plus: ^10.2.1
   mobile_scanner: ^6.0.4

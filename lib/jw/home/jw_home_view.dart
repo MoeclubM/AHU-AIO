@@ -196,15 +196,6 @@ class _JwHomePageState extends State<JwHomePage>
       physics: const AlwaysScrollableScrollPhysics(),
       padding: adaptivePagePadding(context, top: 12),
       children: [
-        if (isPrismUi()) ...[
-          const PrismOverviewCard(
-            label: '校园学习',
-            title: '安大教务',
-            description: '教学周、通知和常用教务入口。',
-            icon: Icons.school_outlined,
-          ),
-          const SizedBox(height: CampusPrismLayout.gap),
-        ],
         if (showCachedBanner) ...[
           _buildCacheBanner(),
           const SizedBox(height: CampusPrismLayout.gap),
