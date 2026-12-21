@@ -225,9 +225,7 @@ void main() {
                 padding: EdgeInsets.zero,
                 itemExtent: 220,
                 itemCount: 10,
-                itemBuilder: (_, i) => ColoredBox(
-                  color: i.isEven ? red : blue,
-                ),
+                itemBuilder: (_, i) => ColoredBox(color: i.isEven ? red : blue),
               ),
             ),
           ],
@@ -246,7 +244,8 @@ void main() {
       final glassPixel = bar.topLeft + const Offset(30, 8);
 
       Future<Color> renderedPixel() async {
-        final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final layer =
+            tester.binding.renderViews.first.debugLayer! as OffsetLayer;
         final image = (await tester.runAsync(
           () => layer.toImage(Offset.zero & tester.view.physicalSize),
         ))!;
@@ -254,7 +253,8 @@ void main() {
           final bytes = (await tester.runAsync(
             () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
           ))!;
-          final i = (glassPixel.dy.floor() * image.width + glassPixel.dx.floor()) * 4;
+          final i =
+              (glassPixel.dy.floor() * image.width + glassPixel.dx.floor()) * 4;
           return Color.fromARGB(
             bytes.getUint8(i + 3),
             bytes.getUint8(i),
