@@ -34,7 +34,8 @@ class HomePageLogic extends ChangeNotifier {
     Future<List<dynamic>> Function()? loadTests,
   }) : _now = now ?? DateTime.now,
        _loadSchedules = loadSchedules ?? DataService.getSchedules,
-       _loadTests = loadTests ?? (() => ExamApi.getExamList(globals.idToken ?? '')) {
+       _loadTests =
+           loadTests ?? (() => ExamApi.getExamList(globals.idToken ?? '')) {
     if (autoFetch) _fetchData();
   }
 
@@ -43,7 +44,8 @@ class HomePageLogic extends ChangeNotifier {
   Future<void> _fetchData([String? date]) async {
     final request = ++_request;
     final instant = _now();
-    final selectedMonth = date ?? CampusTime.monthKey(CampusTime.wallTime(instant));
+    final selectedMonth =
+        date ?? CampusTime.monthKey(CampusTime.wallTime(instant));
     final months = {selectedMonth, ...CampusTime.remainingWeekMonths(instant)};
     final monthData = <String, List<ScheduleModel>>{};
     final known = <String>{};
@@ -61,11 +63,15 @@ class HomePageLogic extends ChangeNotifier {
             if (day == null) continue;
             final month = CampusTime.monthKey(day);
             if (!months.contains(month)) continue;
-            monthData.putIfAbsent(month, () => []).add(
-                ScheduleModel.fromJson(item, CampusTime.dateKey(day)));
+            monthData
+                .putIfAbsent(month, () => [])
+                .add(ScheduleModel.fromJson(item, CampusTime.dateKey(day)));
           }
-          known.addAll((prefs.getStringList('cachedScheduleMonths') ?? [])
-              .where(months.contains));
+          known.addAll(
+            (prefs.getStringList('cachedScheduleMonths') ?? []).where(
+              months.contains,
+            ),
+          );
         }
         final cachedTests = prefs.getString('cachedTests');
         if (cachedTests != null) {
@@ -89,7 +95,8 @@ class HomePageLogic extends ChangeNotifier {
               }).toList();
               known.add(month);
             } catch (error) {
-              if (month == selectedMonth && !known.contains(month) &&
+              if (month == selectedMonth &&
+                  !known.contains(month) &&
                   !monthData.containsKey(month)) {
                 selectedError = error.toString();
               }
@@ -112,8 +119,10 @@ class HomePageLogic extends ChangeNotifier {
       _currentError = selectedError;
 
       try {
-        await prefs.setString('cachedSchedules',
-            jsonEncode(_schedules!.map((s) => s.toJson()).toList()));
+        await prefs.setString(
+          'cachedSchedules',
+          jsonEncode(_schedules!.map((s) => s.toJson()).toList()),
+        );
         await prefs.setStringList('cachedScheduleMonths', known.toList());
         if (tests != null) {
           await prefs.setString('cachedTests', jsonEncode(tests));

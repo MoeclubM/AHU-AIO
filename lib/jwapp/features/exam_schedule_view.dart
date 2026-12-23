@@ -101,12 +101,10 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
       }
       final date = CampusTime.parseDate(exam.examDate);
       if (date != null) {
-        if (_startDate != null &&
-            date.isBefore(CampusTime.day(_startDate!))) {
+        if (_startDate != null && date.isBefore(CampusTime.day(_startDate!))) {
           return false;
         }
-        if (_endDate != null &&
-            date.isAfter(CampusTime.day(_endDate!))) {
+        if (_endDate != null && date.isAfter(CampusTime.day(_endDate!))) {
           return false;
         }
       }
@@ -117,8 +115,9 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
       final dateB = CampusTime.parseDate(b.examDate);
       if (dateA == null) return dateB == null ? 0 : 1;
       if (dateB == null) return -1;
-      return (CampusTime.at(dateA, a.startTime) ?? dateA)
-          .compareTo(CampusTime.at(dateB, b.startTime) ?? dateB);
+      return (CampusTime.at(dateA, a.startTime) ?? dateA).compareTo(
+        CampusTime.at(dateB, b.startTime) ?? dateB,
+      );
     });
     return result;
   }
@@ -151,10 +150,24 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
                     controller: _tabController,
                     children: [
                       _buildExamList(filtered, now),
-                      _buildExamList(filtered.where((exam) =>
-                          examStatusAt(exam, now) != ExamStatus.ended).toList(), now),
-                      _buildExamList(filtered.where((exam) =>
-                          examStatusAt(exam, now) == ExamStatus.ended).toList(), now),
+                      _buildExamList(
+                        filtered
+                            .where(
+                              (exam) =>
+                                  examStatusAt(exam, now) != ExamStatus.ended,
+                            )
+                            .toList(),
+                        now,
+                      ),
+                      _buildExamList(
+                        filtered
+                            .where(
+                              (exam) =>
+                                  examStatusAt(exam, now) == ExamStatus.ended,
+                            )
+                            .toList(),
+                        now,
+                      ),
                     ],
                   ),
           ),
@@ -493,4 +506,3 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
     onRetry: _loadExams,
   );
 }
-

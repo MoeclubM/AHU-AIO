@@ -13,8 +13,9 @@ class CampusTime {
       civil.toIso8601String().substring(0, 10);
 
   static DateTime? parseDate(String raw) {
-    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$')
-        .firstMatch(raw.trim());
+    final match = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$',
+    ).firstMatch(raw.trim());
     if (match == null) return null;
     final y = int.parse(match[1]!);
     final m = int.parse(match[2]!);
@@ -43,9 +44,14 @@ class CampusTime {
       hour = clock ~/ 100;
       minute = clock % 100;
     }
-    if (hour == null || minute == null ||
-        hour < 0 || hour > 23 || minute < 0 || minute > 59 ||
-        second < 0 || second > 59) {
+    if (hour == null ||
+        minute == null ||
+        hour < 0 ||
+        hour > 23 ||
+        minute < 0 ||
+        minute > 59 ||
+        second < 0 ||
+        second > 59) {
       return null;
     }
     return DateTime.utc(date.year, date.month, date.day, hour, minute, second);

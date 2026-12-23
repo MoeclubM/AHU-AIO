@@ -40,7 +40,10 @@ class DataService {
               try {
                 final date = CampusTime.parseDate(dateKey);
                 if (date == null) continue;
-                final schedule = ScheduleModel.fromJson(event, CampusTime.dateKey(date));
+                final schedule = ScheduleModel.fromJson(
+                  event,
+                  CampusTime.dateKey(date),
+                );
                 // 保留所有非空有效课程，防止因硬编码过滤(如type/确认状态)导致漏课
                 if (schedule.context.isNotEmpty) {
                   schedules.add(schedule);
@@ -62,7 +65,10 @@ class DataService {
             // 对于列表格式，优先使用事件中的日期，否则使用当前日期
             final date = CampusTime.parseDate(event['date']?.toString() ?? '');
             if (date == null) continue;
-            final schedule = ScheduleModel.fromJson(event, CampusTime.dateKey(date));
+            final schedule = ScheduleModel.fromJson(
+              event,
+              CampusTime.dateKey(date),
+            );
             if (schedule.context.isNotEmpty) {
               schedules.add(schedule);
             }
@@ -113,7 +119,8 @@ class DataService {
     final Map<String, ScheduleModel> uniqueCourses = {};
 
     for (final schedule in schedules) {
-      if (schedule.date == targetDate && schedule.context.isNotEmpty &&
+      if (schedule.date == targetDate &&
+          schedule.context.isNotEmpty &&
           schedule.context != '未知课程') {
         final uniqueKey = schedule.uniqueKey;
 
@@ -194,7 +201,9 @@ class DataService {
       if (date == today) {
         final start = CampusTime.at(date, schedule.startTime);
         final end = CampusTime.at(date, schedule.endTime);
-        if (start != null && end != null && end.isAfter(start) &&
+        if (start != null &&
+            end != null &&
+            end.isAfter(start) &&
             !civil.isBefore(end)) {
           continue;
         }

@@ -98,7 +98,9 @@ class _HomePageState extends State<HomePage>
       _lastRefreshDate = now;
 
       // 如果用户没有手动选择日期，或者选择的是旧的今天，则重置为新的今天
-      if (!_isUserSelectedDate || (_selectedDate != null && CampusTime.day(_selectedDate!) == CampusTime.day(lastDate))) {
+      if (!_isUserSelectedDate ||
+          (_selectedDate != null &&
+              CampusTime.day(_selectedDate!) == CampusTime.day(lastDate))) {
         setState(() {
           _selectedDate = null;
           _isUserSelectedDate = false;
@@ -107,7 +109,9 @@ class _HomePageState extends State<HomePage>
 
       // 触发数据刷新
       try {
-        _logic.refreshData(_selectedDate == null ? null : CampusTime.monthKey(_selectedDate!));
+        _logic.refreshData(
+          _selectedDate == null ? null : CampusTime.monthKey(_selectedDate!),
+        );
       } catch (e) {
         debugPrint('Auto refresh skipped: $e');
       }
@@ -380,7 +384,10 @@ class _HomePageState extends State<HomePage>
                         const SizedBox(height: 4),
                         Text(
                           _selectedDate != null &&
-                                  CampusTime.day(_selectedDate!) != CampusTime.day(CampusTime.wallTime(DateTime.now()))
+                                  CampusTime.day(_selectedDate!) !=
+                                      CampusTime.day(
+                                        CampusTime.wallTime(DateTime.now()),
+                                      )
                               ? '选定日期'
                               : '今日课程',
                           style: theme.textTheme.bodySmall,
@@ -402,8 +409,10 @@ class _HomePageState extends State<HomePage>
                           style: theme.textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        Text(remainingClassesCount == null ? '本周数据不完整' : '本周剩余',
-                            style: theme.textTheme.bodySmall),
+                        Text(
+                          remainingClassesCount == null ? '本周数据不完整' : '本周剩余',
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ],
                     ),
                   ),
