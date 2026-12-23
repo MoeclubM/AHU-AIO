@@ -206,7 +206,10 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
                           itemBuilder: (_, index) =>
                               _buildListEntry(_entries[index]),
                         )
-                      : GridView.builder(
+                      : LayoutBuilder(builder: (context, constraints) {
+                        final scale = MediaQuery.textScalerOf(context).scale(14);
+                        final columns = constraints.maxWidth >= 680 ? 3 : (constraints.maxWidth >= 320 && scale <= 21 ? 2 : 1);
+                        return GridView.builder(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: adaptivePagePadding(
                             context,
@@ -214,16 +217,17 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
                             top: 16,
                           ),
                           gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: 1.1,
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
+                                mainAxisExtent: 90 + scale * 2.8,
                               ),
                           itemBuilder: (_, index) =>
                               _buildEntry(_entries[index]),
                           itemCount: _entries.length,
-                        ),
+                        );
+                      }),
                 );
               },
             ),
@@ -366,7 +370,7 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
     final colorScheme = theme.colorScheme;
 
     return AdaptiveCard(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 8),
       borderRadius: 14,
       onTap: () {
         if (isJinlb) {
@@ -388,11 +392,11 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
         );
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             CampusAvatar(
-              radius: 22,
+              radius: 18,
               backgroundColor: isJinlb
                   ? Colors.blue.withValues(alpha: 0.12)
                   : colorScheme.primary.withValues(alpha: 0.1),
@@ -402,7 +406,7 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
                 size: 22,
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 title,

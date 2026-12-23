@@ -110,6 +110,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   void _globalLogout() async {
+    final confirmed = await showAdaptiveConfirmDialog(
+      context: context,
+      title: '退出所有账号',
+      content: const Text('将退出微教务、安大教务与一卡通，并清除已保存的登录信息。'),
+      confirmText: '退出登录',
+      isDanger: true,
+    );
+    if (confirmed != true || !mounted) return;
     await SessionRecovery.pauseAll();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('username');
@@ -149,9 +157,10 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     final chevron = Icon(Icons.chevron_right, color: scheme.onSurfaceVariant);
     final prism = isPrismUi();
     final appearance = <Widget>[
-      const AdaptiveSectionTitle('个性化与显示'),
+      const AdaptiveSectionTitle('偏好设置'),
       AdaptiveCard(
-        child: AdaptiveSettingsTile(
+        child: Column(children: [
+        AdaptiveSettingsTile(
           title: '个性化与主题',
           summary:
               '${_themeManager.currentUiModeName} · ${_themeManager.currentColorModeName}',
@@ -176,38 +185,32 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ),
           onTap: () => _open(const ThemeSettingsScreen()),
         ),
-      ),
-      const SizedBox(height: 20),
-
-      const AdaptiveSectionTitle('控件'),
-      AdaptiveCard(
-        child: AdaptiveSettingsTile(
+        const AdaptiveDivider(),
+        AdaptiveSettingsTile(
           title: '控件',
           summary: _themeManager.showAppBarTitle
-              ? '显示Title · 已开启'
-              : '显示Title · 已关闭',
+              ? '显示页面标题 · 已开启'
+              : '显示页面标题 · 已关闭',
           leading: Icon(Icons.widgets_outlined, color: scheme.primary),
           trailing: chevron,
           onTap: () => _open(const WidgetSettingsScreen()),
         ),
-      ),
-      const SizedBox(height: 20),
-
-      const AdaptiveSectionTitle('高级'),
-      AdaptiveCard(
-        child: AdaptiveSettingsTile(
+        const AdaptiveDivider(),
+        AdaptiveSettingsTile(
           title: '高级',
           summary: '密码认证行为 · ${_authManager.behavior.displayName}',
           leading: Icon(Icons.tune_outlined, color: scheme.primary),
           trailing: chevron,
           onTap: () => _open(const AdvancedSettingsScreen()),
         ),
+        ]),
       ),
     ];
     final account = <Widget>[
       const AdaptiveSectionTitle('软件更新'),
       AdaptiveCard(
-        child: AdaptiveSwitchTile(
+        child: Column(children: [
+        AdaptiveSwitchTile(
           title: '启用更新检查',
           summary: '开启后在应用启动时自动检测新版本',
           leading: Icon(
@@ -217,10 +220,8 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           value: _enableAutoUpdateCheck,
           onChanged: _toggleAutoUpdateCheck,
         ),
-      ),
-      const SizedBox(height: 10),
-      AdaptiveCard(
-        child: AdaptiveSettingsTile(
+        const AdaptiveDivider(),
+        AdaptiveSettingsTile(
           title: '检查更新',
           summary: _appVersion.isEmpty
               ? '正在读取版本…'
@@ -235,15 +236,15 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               : chevron,
           onTap: _checkingUpdate ? null : () => _checkUpdate(),
         ),
+        ]),
       ),
-      const SizedBox(height: 20),
-
+      const SizedBox(height: 8),
       const AdaptiveSectionTitle('账号与登录状态'),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: AdaptiveLogoutButton(
           onPressed: _globalLogout,
-          label: '退出登录 (清除所有账号与缓存)',
+          label: '退出所有账号',
         ),
       ),
     ];

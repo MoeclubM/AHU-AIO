@@ -271,34 +271,17 @@ class _JwHomePageState extends State<JwHomePage>
     final info = TeachWeekInfo.fromJson(week);
     final weekText = info.weekLabel;
     final statusText = info.statusLabel;
-    final statusColor = info.isInSemester ? Colors.green : Colors.orange;
-    final weekColor = info.isInSemester ? Colors.blue : Colors.grey;
-
+    final theme = Theme.of(context);
+    final semester = week['currentSemester']?.toString() ?? '';
     return AdaptiveCard(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Text(
-              week['currentSemester'] ?? '',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              weekText,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: weekColor,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              statusText,
-              style: TextStyle(fontSize: 14, color: statusColor),
-            ),
-          ],
-        ),
+      child: CampusRow(
+        leading: Icon(Icons.calendar_month_outlined, color: theme.colorScheme.primary),
+        title: Text(weekText, style: theme.textTheme.titleMedium?.copyWith(
+          color: theme.colorScheme.primary,
+          fontWeight: FontWeight.w600,
+        )),
+        subtitle: Text([if (semester.isNotEmpty) semester, statusText].join(' · ')),
+        dense: true,
       ),
     );
   }
@@ -377,36 +360,11 @@ class _JwHomePageState extends State<JwHomePage>
       }),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 10.0;
-        final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
-        final count = largeText
-            ? 1
-            : constraints.maxWidth >= 680
-            ? 3
-            : 2;
-        final width = (constraints.maxWidth - gap * (count - 1)) / count;
-        final colors = Theme.of(context).colorScheme;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final feature in features)
-              SizedBox(
-                width: width,
-                child: AdaptiveCard(
-                  child: CampusRow(
-                    leading: Icon(feature.icon, color: colors.primary),
-                    title: Text(feature.title),
-                    trailing: const Icon(Icons.chevron_right, size: 18),
-                    onTap: feature.onTap,
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+    return CampusToolGrid(
+      children: [
+        for (final feature in features)
+          CampusToolTile(title: feature.title, icon: feature.icon, onTap: feature.onTap),
+      ],
     );
   }
 }

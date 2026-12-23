@@ -122,10 +122,22 @@ class _MainPageState extends State<MainPage>
                 ),
                 controller: widget.pageController,
                 children: [
-                  HomePage(isVisible: _currentPage == 0, embed: true),
-                  const SchedulePage(embed: true),
-                  const GradesPage(embed: true),
-                  const RoomPage(embed: true),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 0,
+                    child: HomePage(isVisible: widget.isActive && _currentPage == 0, embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 1,
+                    child: const SchedulePage(embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 2,
+                    child: const GradesPage(embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 3,
+                    child: const RoomPage(embed: true),
+                  ),
                 ],
               ),
             ),

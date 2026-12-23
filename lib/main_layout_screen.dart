@@ -311,6 +311,9 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
   void _selectSubTab(int section, int index) {
     final pageController = _subPageControllers[section];
     if (!pageController.hasClients) return;
+    if (index != _subIndex(section)) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     final reduceMotion =
         MediaQuery.disableAnimationsOf(context) ||
         View.of(context).platformDispatcher.accessibilityFeatures.reduceMotion;
@@ -337,6 +340,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
   }
 
   void _resetToHomeTab() {
+    FocusManager.instance.primaryFocus?.unfocus();
     _currentBottomIndex = 0;
     _pagePercentNotifier.value = 0.0;
     _subTabAnimController.value = 1.0;
@@ -398,6 +402,7 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
 
   Future<void> _handleTabSwitch(int index) async {
     if (index == _currentBottomIndex) return;
+    FocusManager.instance.primaryFocus?.unfocus();
 
     final reduceMotion =
         MediaQuery.disableAnimationsOf(context) ||
@@ -452,22 +457,34 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
         }
       },
       children: [
-        MainPage(
-          sectionTabs: _sectionTabs(0),
-          isActive: _currentBottomIndex == 0,
-          pageController: _microPageController,
+        ExcludeFocus(
+          excluding: _currentBottomIndex != 0,
+          child: MainPage(
+            sectionTabs: _sectionTabs(0),
+            isActive: _currentBottomIndex == 0,
+            pageController: _microPageController,
+          ),
         ),
-        JwMainTabs(
-          sectionTabs: _sectionTabs(1),
-          isActive: _currentBottomIndex == 1,
-          pageController: _jwPageController,
+        ExcludeFocus(
+          excluding: _currentBottomIndex != 1,
+          child: JwMainTabs(
+            sectionTabs: _sectionTabs(1),
+            isActive: _currentBottomIndex == 1,
+            pageController: _jwPageController,
+          ),
         ),
-        FinanceMainTabs(
-          sectionTabs: _sectionTabs(2),
-          isActive: _currentBottomIndex == 2,
-          pageController: _financePageController,
+        ExcludeFocus(
+          excluding: _currentBottomIndex != 2,
+          child: FinanceMainTabs(
+            sectionTabs: _sectionTabs(2),
+            isActive: _currentBottomIndex == 2,
+            pageController: _financePageController,
+          ),
         ),
-        AppSettingsScreen(onSwitchTab: _handleTabSwitch),
+        ExcludeFocus(
+          excluding: _currentBottomIndex != 3,
+          child: AppSettingsScreen(onSwitchTab: _handleTabSwitch),
+        ),
       ],
     );
   }
@@ -478,7 +495,8 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
       body: Stack(
         children: [
           _buildPageView(),
-          Positioned(
+          if (MediaQuery.viewInsetsOf(context).bottom == 0)
+            Positioned(
             left: 0,
             right: 0,
             bottom: 0,
@@ -570,7 +588,9 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
 
     return Scaffold(
       body: _buildPageView(),
-      bottomNavigationBar: Column(
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showSubTabs)

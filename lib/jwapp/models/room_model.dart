@@ -219,3 +219,28 @@ class RoomModel {
   /// 当日是否“空闲”（无任何占用活动）。
   bool get isFreeDay => occupations.isEmpty;
 }
+
+/// The server does not reliably filter campus/building; use its selected
+/// campus building list, plus the reported campus name for rooms without IDs.
+List<RoomModel> filterCampusRooms(
+  List<RoomModel> source, {
+  CampusModel? campus,
+  BuildingModel? building,
+  List<BuildingModel> buildings = const [],
+  String query = '',
+}) {
+  final q = query.trim().toLowerCase();
+  final buildingIds = buildings.map((b) => b.id).toSet();
+  return source.where((room) {
+    if (room.virtualRoom || !room.enabled) return false;
+    if (building != null && room.buildingId != building.id) return false;
+    if (building == null && campus != null &&
+        !buildingIds.contains(room.buildingId) &&
+        room.campusName != campus.name) {
+      return false;
+    }
+    return q.isEmpty || room.name.toLowerCase().contains(q) ||
+        room.code.toLowerCase().contains(q) ||
+        room.campusName.toLowerCase().contains(q);
+  }).toList();
+}

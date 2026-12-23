@@ -6,6 +6,7 @@ import 'package:ahu_aio/design/campus_navigation.dart';
 import 'package:ahu_aio/design/campus_scaffold.dart';
 import 'package:ahu_aio/design/campus_theme.dart';
 import 'package:ahu_aio/design/prism_dashboard.dart';
+import 'package:ahu_aio/jwapp/features/room_view.dart';
 import 'package:ahu_aio/theme_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -343,4 +344,114 @@ void main() {
     expect(find.byType(prism.NavigationDock), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('keyboard inset is consumed exactly once in nested campus pages', (
+    tester,
+  ) async {
+    const bodyKey = Key('actual-nested-body');
+    double? innerInset;
+    await show(
+      tester,
+      const Size(390, 844),
+      CampusNavigation(
+        mode: UiMode.prism,
+        selected: 0,
+        onSelected: (_) {},
+        child: Builder(builder: (context) {
+          innerInset = MediaQuery.viewInsetsOf(context).bottom;
+          return Scaffold(
+            appBar: AppBar(title: const Text('微教务')),
+            body: const CampusScaffold(body: SizedBox.expand(key: bodyKey)),
+          );
+        }),
+      ),
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+    await tester.pumpAndSettle();
+    expect(innerInset, 0);
+    expect(tester.getRect(find.byKey(bodyKey)).bottom, closeTo(514, 1));
+    expect(find.byType(prism.NavigationDock), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('actual room query keeps search reachable when keyboard opens', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const Size(360, 760),
+      CampusNavigation(
+        mode: UiMode.prism,
+        selected: 0,
+        onSelected: (_) {},
+        child: Scaffold(
+          appBar: AppBar(title: const Text('微教务')),
+          body: const RoomPage(embed: true, loadOnStart: false),
+        ),
+      ),
+      textScale: 1.3,
+    );
+    final input = find.byType(EditableText);
+    await tester.ensureVisible(input);
+    await tester.enterText(input, 'A101');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+    await tester.pumpAndSettle();
+    expect(find.text('A101'), findsOneWidget);
+    expect(tester.getRect(input).bottom, lessThanOrEqualTo(430));
+    expect(find.byType(prism.NavigationDock), findsNothing);
+    await tester.ensureVisible(find.text('查询空闲教室'));
+    expect(tester.getRect(find.text('查询空闲教室')).bottom, lessThanOrEqualTo(430));
+    expect(tester.takeException(), isNull);
+    tester.view.viewInsets = const FakeViewPadding();
+    await tester.pumpAndSettle();
+    expect(find.byType(prism.NavigationDock), findsOneWidget);
+  });
+
+  testWidgets('switching destinations releases existing input focus', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    var selected = 0;
+    await show(
+      tester,
+      const Size(390, 844),
+      CampusNavigation(
+        mode: UiMode.prism,
+        selected: 0,
+        onSelected: (index) => selected = index,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: TextField(focusNode: focus),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'test');
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    final dock = tester.getRect(find.byType(prism.NavigationDock));
+    await tester.tapAt(Offset(dock.left + dock.width * .875, dock.center.dy));
+    await tester.pumpAndSettle();
+    expect(selected, 3);
+    expect(focus.hasFocus, isFalse);
+  });
+
+  testWidgets('four-character educational tools fit compact phone columns', (
+    tester,
+  ) async {
+    await show(tester, const Size(360, 760), Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: CampusToolGrid(children: [
+          CampusToolTile(title: '成绩查询', icon: Icons.grade, onTap: () {}),
+          CampusToolTile(title: '考试安排', icon: Icons.quiz, onTap: () {}),
+        ]),
+      ),
+    ));
+    final tile = find.byType(CampusToolTile);
+    expect(tester.getTopLeft(tile.at(0)).dy, tester.getTopLeft(tile.at(1)).dy);
+    expect(tester.getSize(find.text('成绩查询')).height, lessThan(30));
+    expect(tester.getSize(find.text('考试安排')).height, lessThan(30));
+    expect(tester.takeException(), isNull);
+  });
+
 }

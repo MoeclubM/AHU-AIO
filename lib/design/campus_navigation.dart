@@ -56,6 +56,13 @@ class _CampusNavigationState extends State<CampusNavigation> {
   ];
   bool? _expanded;
 
+  void _select(int index) {
+    if (index != widget.selected) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      widget.onSelected(index);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -64,7 +71,7 @@ class _CampusNavigationState extends State<CampusNavigation> {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final showPrismDock = isPrism && !wide && !keyboard;
     final index = widget.selected;
-    final onSelected = widget.onSelected;
+    final onSelected = _select;
     final extended = _expanded ?? size.width >= 1000;
     if (isPrism) {
       final colors = prism.Theme.of(context).colorScheme;
@@ -88,15 +95,20 @@ class _CampusNavigationState extends State<CampusNavigation> {
                       inset: showPrismDock
                           ? prism.NavigationDock.insetOf(context)
                           : 0,
-                      child: MediaQuery.removePadding(
-                        context: context,
-                        removeBottom: showPrismDock,
-                        child: _contents(
-                          wide: wide,
-                          isPrism: true,
-                          index: index,
-                          extended: extended,
-                          colors: colors,
+                      child: Builder(
+                        // Use the already keyboard-adjusted MediaQuery. Using
+                        // the outer context restores viewInsets and nested
+                        // Scaffolds subtract the keyboard a second time.
+                        builder: (insetContext) => MediaQuery.removePadding(
+                          context: insetContext,
+                          removeBottom: showPrismDock,
+                          child: _contents(
+                            wide: wide,
+                            isPrism: true,
+                            index: index,
+                            extended: extended,
+                            colors: colors,
+                          ),
                         ),
                       ),
                     ),
@@ -162,7 +174,7 @@ class _CampusNavigationState extends State<CampusNavigation> {
     required bool extended,
     required prism.ColorScheme? colors,
   }) {
-    final onSelected = widget.onSelected;
+    final onSelected = _select;
     return Row(
       children: [
         if (wide)

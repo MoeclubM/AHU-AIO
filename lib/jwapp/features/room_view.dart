@@ -20,14 +20,15 @@ import '../../globals.dart' as globals;
 /// 4. 占用来自响应内嵌 `roomOccupationInfoVms`，按 HHMM 与课节重叠判定。
 class RoomPage extends StatefulWidget {
   final bool embed;
-  const RoomPage({super.key, this.embed = false});
+  final bool loadOnStart;
+  const RoomPage({super.key, this.embed = false, this.loadOnStart = true});
 
   @override
   State<RoomPage> createState() => _RoomPageState();
 }
 
 class _RoomPageState extends State<RoomPage>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   List<CampusModel> _campuses = [];
   List<BuildingModel> _buildings = [];
   List<CourseUnit> _units = [];
@@ -44,9 +45,11 @@ class _RoomPageState extends State<RoomPage>
   DateTime _date = DateTime.now();
   bool _isLoading = false;
   bool _isLoadingMeta = false;
+  bool _hasQueried = false;
   String? _error;
   String? _semesterLabel;
-  String? _buildingName;
+  final _searchFieldKey = GlobalKey();
+  bool _searchFocused = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -54,13 +57,35 @@ class _RoomPageState extends State<RoomPage>
   @override
   void initState() {
     super.initState();
-    _bootstrap();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.loadOnStart) _bootstrap();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (_searchFocused) _revealSearchField();
+  }
+
+  void _revealSearchField() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_searchFocused || View.of(context).viewInsets.bottom == 0) {
+        return;
+      }
+      final fieldContext = _searchFieldKey.currentContext;
+      if (fieldContext != null) {
+        Scrollable.ensureVisible(
+          fieldContext,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
   }
 
   String get _dateKey => DateFormat('yyyy-MM-dd').format(_date);
@@ -114,7 +139,12 @@ class _RoomPageState extends State<RoomPage>
     if (!mounted) return;
     setState(() {
       _units = units;
-      _focusUnit = units.isEmpty ? null : units.first;
+      final now = DateTime.now();
+      final clock = now.hour * 100 + now.minute;
+      _focusUnit = units.isEmpty ? null : units.firstWhere(
+        (unit) => unit.endTime > clock,
+        orElse: () => units.last,
+      );
     });
   }
 
@@ -147,17 +177,19 @@ class _RoomPageState extends State<RoomPage>
       _selectedBuilding = null;
       _rooms = [];
       _allRooms = [];
+      _hasQueried = false;
     });
   }
 
   Future<void> _searchRooms() async {
+    if (_isLoading || _isLoadingMeta) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
       if (_units.isEmpty) await _loadUnits();
-      // 服务端 buildingId 无效：分页拉当日教室，再客户端过滤。
       final raw = await RoomApi.fetchRoomsPaged(
         globals.idToken ?? '',
         date: _dateKey,
@@ -166,18 +198,11 @@ class _RoomPageState extends State<RoomPage>
       final all = raw
           .map((e) => RoomModel.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
-
-      String buildingId = _selectedBuilding?.id ?? '';
-      // 无建筑选择时，若用户只选了校区，仍可展示该校区相关楼（buildingId 过滤）。
-      final byBuilding = <RoomModel>[
-        for (final r in all)
-          if (buildingId.isEmpty || r.buildingId == buildingId) r,
-      ];
-
+      if (!mounted) return;
       setState(() {
         _allRooms = all;
-        _rooms = _applyFilters(byBuilding);
-        _buildingName = _selectedBuilding?.name;
+        _hasQueried = true;
+        _rooms = _applyFilters(all);
         _isLoading = false;
       });
     } catch (e) {
@@ -190,32 +215,46 @@ class _RoomPageState extends State<RoomPage>
   }
 
   List<RoomModel> _applyFilters(List<RoomModel> source) {
-    final String q = _searchQuery.trim().toLowerCase();
-    var list = source.where((r) => !r.virtualRoom).toList();
-    if (q.isNotEmpty) {
-      list = list.where((r) {
-        return r.name.toLowerCase().contains(q) ||
-            r.code.toLowerCase().contains(q) ||
-            r.campusName.toLowerCase().contains(q);
-      }).toList();
-    }
-    return list;
+    return filterCampusRooms(
+      source,
+      campus: _selectedCampus,
+      building: _selectedBuilding,
+      buildings: _buildings,
+      query: _searchQuery,
+    );
   }
 
   void _onSearchChanged(String value) {
     setState(() {
       _searchQuery = value;
-      if (_selectedBuilding != null) {
-        final String buildingId = _selectedBuilding!.id;
-        _rooms = _applyFilters([
-          for (final r in _allRooms)
-            if (r.buildingId == buildingId) r,
-        ]);
-      }
+      _rooms = _applyFilters(_allRooms);
     });
   }
 
+  Future<void> _selectCampus(CampusModel campus) async {
+    if (_isLoading || _isLoadingMeta) return;
+    setState(() {
+      _selectedCampus = campus;
+      _selectedBuilding = null;
+      _buildings = [];
+      _rooms = [];
+      _allRooms = [];
+      _hasQueried = false;
+      _isLoadingMeta = true;
+      _error = null;
+    });
+    try {
+      await _loadBuildings(campus.id);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoadingMeta = false);
+    }
+  }
+
   Future<void> _pickDate() async {
+    if (_isLoading || _isLoadingMeta) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     final DateTime? picked = await showCampusDatePicker(
       context: context,
       initialDate: _date,
@@ -223,7 +262,12 @@ class _RoomPageState extends State<RoomPage>
       lastDate: DateTime(DateTime.now().year + 1),
     );
     if (picked != null && mounted) {
-      setState(() => _date = picked);
+      setState(() {
+        _date = picked;
+        _rooms = [];
+        _allRooms = [];
+        _hasQueried = false;
+      });
       // 日期变了需要重新拉占用。
       await _searchRooms();
     }
@@ -244,32 +288,34 @@ class _RoomPageState extends State<RoomPage>
                 ),
               ],
             ),
-      body: Column(
-        children: [
-          _buildFilterSection(),
-          Expanded(
-            child: _isLoading || _isLoadingMeta
-                ? const Center(child: CampusProgress())
-                : _error != null
-                ? _buildErrorWidget()
-                : _buildRoomsList(),
+      body: CustomScrollView(
+        key: const PageStorageKey('room-query-scroll'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+        slivers: [
+          SliverToBoxAdapter(child: _buildFilterSection()),
+          if (_isLoading || _isLoadingMeta)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(child: CampusProgress()),
+              ),
+            )
+          else if (_error != null)
+            SliverToBoxAdapter(child: _buildErrorWidget())
+          else
+            _buildRoomsSliver(),
+          SliverToBoxAdapter(
+            child: SizedBox(height: adaptiveBottomPadding(context)),
           ),
         ],
-      ),
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(bottom: adaptiveBottomPadding(context)),
-        child: AdaptiveFloatingActionButton(
-          onPressed: _isLoading ? null : _searchRooms,
-          child: const Icon(Icons.search),
-        ),
       ),
     );
   }
 
   Widget _buildFilterSection() {
     return AdaptiveCard(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -303,16 +349,8 @@ class _RoomPageState extends State<RoomPage>
                         ),
                       )
                       .toList(),
-                  onChanged: (campus) {
-                    if (campus != null) {
-                      setState(() {
-                        _selectedCampus = campus;
-                        _rooms = [];
-                        _allRooms = [];
-                        _selectedBuilding = null;
-                      });
-                      _loadBuildings(campus.id);
-                    }
+                  onChanged: _isLoading || _isLoadingMeta ? null : (campus) {
+                    if (campus != null) _selectCampus(campus);
                   },
                 ),
               ),
@@ -328,21 +366,17 @@ class _RoomPageState extends State<RoomPage>
               Expanded(
                 child: AdaptiveDropdown<BuildingModel>(
                   value: _selectedBuilding,
-                  hint: '选择建筑',
+                  hint: '全部建筑',
                   isExpanded: true,
-                  items: _buildings
-                      .map(
-                        (b) => AdaptiveDropdownItem<BuildingModel>(
-                          value: b,
-                          label: b.name,
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (building) {
+                  items: [
+                    const AdaptiveDropdownItem<BuildingModel>(value: null, label: '全部建筑'),
+                    for (final b in _buildings)
+                      AdaptiveDropdownItem<BuildingModel>(value: b, label: b.name),
+                  ],
+                  onChanged: _isLoading || _isLoadingMeta ? null : (building) {
                     setState(() {
                       _selectedBuilding = building;
-                      _rooms = [];
-                      _allRooms = [];
+                      _rooms = _applyFilters(_allRooms);
                     });
                   },
                 ),
@@ -363,7 +397,7 @@ class _RoomPageState extends State<RoomPage>
               Expanded(
                 child: CampusTap(
                   borderRadius: BorderRadius.circular(8),
-                  onTap: _pickDate,
+                  onTap: _isLoading || _isLoadingMeta ? null : _pickDate,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -402,43 +436,39 @@ class _RoomPageState extends State<RoomPage>
                           ),
                         )
                         .toList(),
-                    onChanged: (u) {
-                      setState(() => _focusUnit = u);
-                      if (_selectedBuilding != null) _searchRooms();
-                    },
+                    onChanged: (u) => setState(() => _focusUnit = u),
                   ),
                 ),
               ],
             ),
           ],
           const SizedBox(height: 12),
-          SuperSearchField(
-            controller: _searchController,
-            hintText: '教室名称 / 编号',
-            onChanged: _onSearchChanged,
+          Focus(
+            key: _searchFieldKey,
+            onFocusChange: (focused) {
+              _searchFocused = focused;
+              if (focused) _revealSearchField();
+            },
+            child: SuperSearchField(
+              controller: _searchController,
+              hintText: '教室名称 / 编号',
+              onChanged: _onSearchChanged,
+              onSubmitted: (_) => _searchRooms(),
+            ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: AdaptiveOutlinedButton(
-                  onPressed: _showFilterDialog,
-                  icon: const Icon(Icons.filter_list),
-                  child: const Text('更多筛选'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AdaptivePrimaryButton(
-                  minimumSize: const Size(80, 40),
-                  onPressed: _isLoading ? null : _searchRooms,
-                  icon: const Icon(Icons.search),
-                  child: Text(
-                    _buildingName == null ? '查询空闲教室' : '查询 $_buildingName',
-                  ),
-                ),
-              ),
-            ],
+          AdaptivePrimaryButton(
+            minimumSize: const Size(80, 44),
+            onPressed: _isLoading || _isLoadingMeta ? null : _searchRooms,
+            icon: const Icon(Icons.search),
+            child: const Text('查询空闲教室'),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: AdaptiveTextButton(
+              onPressed: _showFilterDialog,
+              child: const Text('查询说明'),
+            ),
           ),
         ],
       ),
@@ -449,14 +479,14 @@ class _RoomPageState extends State<RoomPage>
     showAdaptiveAppDialog(
       context: context,
       builder: (context) => AdaptiveAlertDialog(
-        title: const Text('筛选说明'),
+        title: const Text('查询说明'),
         content: const Text(
           '服务端暂不支持按楼/容量过滤教室列表。\n'
           '应用会：\n'
-          '1. 按所选日期分页拉取教室；\n'
-          '2. 客户端按建筑过滤；\n'
-          '3. 按官方课节计算空闲时段。\n\n'
-          '虚拟教室已自动排除。',
+          '1. 按日期获取教室占用；\n'
+          '2. 按校区、建筑与名称筛选；\n'
+          '3. 将所选课节的空闲教室排在前面。\n\n'
+          '虚拟和停用教室已自动排除。',
         ),
         actions: [
           AdaptiveTextButton(
@@ -503,10 +533,12 @@ class _RoomPageState extends State<RoomPage>
     );
   }
 
-  Widget _buildRoomsList() {
+  Widget _buildRoomsSliver() {
     if (_rooms.isEmpty) {
-      return Center(
-        child: Column(
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+          child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -516,7 +548,7 @@ class _RoomPageState extends State<RoomPage>
             ),
             const SizedBox(height: 16),
             Text(
-              _allRooms.isEmpty ? '请选择建筑后点击查询' : '该建筑下没有匹配的教室',
+              !_hasQueried ? '选择筛选条件后查询' : '没有匹配的教室',
               style: const TextStyle(fontSize: 16, color: Colors.grey),
               textAlign: TextAlign.center,
             ),
@@ -526,6 +558,7 @@ class _RoomPageState extends State<RoomPage>
               style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
             ),
           ],
+        ),
         ),
       );
     }
@@ -542,16 +575,17 @@ class _RoomPageState extends State<RoomPage>
       display = _rooms;
     }
 
-    return ListView.builder(
-      padding: adaptivePagePadding(context, horizontal: 16, top: 16),
-      itemCount: display.length,
-      itemBuilder: (context, index) => _buildRoomCard(display[index], unit),
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      sliver: SliverList.builder(
+        itemCount: display.length,
+        itemBuilder: (context, index) => _buildRoomCard(display[index], unit),
+      ),
     );
   }
 
   Widget _buildRoomCard(RoomModel room, CourseUnit? focus) {
     final List<CourseUnit> free = room.freeUnits(_units);
-    final List<CourseUnit> occupied = room.occupiedUnits(_units);
     final bool freeNow = focus == null
         ? room.isFreeDay
         : !room.isOccupiedAt(focus);

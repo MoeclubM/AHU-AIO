@@ -103,9 +103,18 @@ class _FinanceMainTabsState extends State<FinanceMainTabs>
                 ),
                 controller: widget.pageController,
                 children: [
-                  FinanceHomePage(embed: true),
-                  FinancePayCodePage(embed: true),
-                  FinanceRechargePage(embed: true),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 0,
+                    child: FinanceHomePage(embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 1,
+                    child: FinancePayCodePage(embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentPage != 2,
+                    child: FinanceRechargePage(embed: true),
+                  ),
                 ],
               ),
             ),

@@ -65,7 +65,7 @@ class _JwMainTabsState extends State<JwMainTabs>
     if (!widget.pageController.hasClients) return;
     final page = widget.pageController.page?.round() ?? _currentSubPage;
     if (page == _currentSubPage) return;
-    _currentSubPage = page;
+    setState(() => _currentSubPage = page);
     if (page == 1) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _schedulePageKey.currentState?.refresh();
@@ -115,10 +115,22 @@ class _JwMainTabsState extends State<JwMainTabs>
                 ),
                 controller: widget.pageController,
                 children: [
-                  JwHomePage(embed: true),
-                  JwSchedulePage(key: _schedulePageKey, embed: true),
-                  JwGradesPage(embed: true),
-                  JwProgramPage(embed: true),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentSubPage != 0,
+                    child: const JwHomePage(embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentSubPage != 1,
+                    child: JwSchedulePage(key: _schedulePageKey, embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentSubPage != 2,
+                    child: JwGradesPage(embed: true),
+                  ),
+                  ExcludeFocus(
+                    excluding: !widget.isActive || _currentSubPage != 3,
+                    child: JwProgramPage(embed: true),
+                  ),
                 ],
               ),
             ),
