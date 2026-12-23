@@ -282,7 +282,7 @@ void main() {
       expect(find.text('密码认证行为'), findsOneWidget);
     });
 
-    testWidgets('global logout synchronously removes all saved passwords', (
+    testWidgets('global logout confirms before removing all saved passwords', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({
@@ -301,18 +301,27 @@ void main() {
       await tester.pumpWidget(host(AppSettingsScreen(onSwitchTab: (_) {})));
       await tester.pumpAndSettle();
 
-      // 「软件更新」分区把退出按钮挤出首屏，先滚动到可见再点。
+      final logout = find.text('退出所有账号');
       await tester.scrollUntilVisible(
-        find.textContaining('退出登录'),
+        logout,
         200,
         scrollable: find.byType(Scrollable).first,
       );
 
-      // Tap 退出登录 button
-      await tester.tap(find.textContaining('退出登录'));
-      await tester.pumpAndSettle();
-
       final prefs = await SharedPreferences.getInstance();
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+      expect(prefs.getString('password'), 'unifiedPass123');
+      expect(prefs.getString('jwapp_password'), 'jwappPass456');
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(prefs.getString('idToken'), 'token123');
+      expect(prefs.getString('finance_password'), 'finPass000');
+
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('退出登录'));
+      await tester.pumpAndSettle();
       expect(prefs.containsKey('password'), isFalse);
       expect(prefs.containsKey('jwapp_password'), isFalse);
       expect(prefs.containsKey('jw_password'), isFalse);
