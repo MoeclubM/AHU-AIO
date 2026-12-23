@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import '../../design/campus_scaffold.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'home_service.dart';
+import '../utils/campus_time.dart';
 import '../../adaptive_ui.dart';
 import '../../design/prism_dashboard.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
@@ -21,7 +24,8 @@ class _HomePageState extends State<HomePage>
     with WidgetsBindingObserver, AutomaticKeepAliveClientMixin {
   late final HomePageLogic _logic;
   DateTime? _selectedDate;
-  DateTime _lastRefreshDate = DateTime.now();
+  DateTime _lastRefreshDate = CampusTime.wallTime(DateTime.now());
+  Timer? _clockTimer;
   bool _isUserSelectedDate = false; // 标记用户是否手动选择了日期
 
   @override
@@ -32,11 +36,18 @@ class _HomePageState extends State<HomePage>
     super.initState();
     _logic = HomePageLogic();
     WidgetsBinding.instance.addObserver(this);
-    _lastRefreshDate = DateTime.now();
+    _lastRefreshDate = CampusTime.wallTime(DateTime.now());
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (widget.isVisible) {
+        _checkAndRefreshIfNeeded();
+        _refreshUpcomingDisplay();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _logic.dispose();
     super.dispose();
@@ -47,6 +58,7 @@ class _HomePageState extends State<HomePage>
     super.didUpdateWidget(oldWidget);
     // 当从其他页面切换回首页时，刷新即将开始课程的显示
     if (widget.isVisible && !oldWidget.isVisible) {
+      _checkAndRefreshIfNeeded();
       _refreshUpcomingDisplay();
     }
   }
@@ -65,6 +77,7 @@ class _HomePageState extends State<HomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkAndRefreshIfNeeded();
+      _refreshUpcomingDisplay();
     }
   }
 
@@ -72,7 +85,7 @@ class _HomePageState extends State<HomePage>
   void _checkAndRefreshIfNeeded() {
     if (!mounted) return;
 
-    final now = DateTime.now();
+    final now = CampusTime.wallTime(DateTime.now());
     final lastDate = DateTime(
       _lastRefreshDate.year,
       _lastRefreshDate.month,
@@ -85,7 +98,7 @@ class _HomePageState extends State<HomePage>
       _lastRefreshDate = now;
 
       // 如果用户没有手动选择日期，或者选择的是旧的今天，则重置为新的今天
-      if (!_isUserSelectedDate || _selectedDate?.day == lastDate.day) {
+      if (!_isUserSelectedDate || (_selectedDate != null && CampusTime.day(_selectedDate!) == CampusTime.day(lastDate))) {
         setState(() {
           _selectedDate = null;
           _isUserSelectedDate = false;
@@ -94,7 +107,7 @@ class _HomePageState extends State<HomePage>
 
       // 触发数据刷新
       try {
-        _logic.refreshData();
+        _logic.refreshData(_selectedDate == null ? null : CampusTime.monthKey(_selectedDate!));
       } catch (e) {
         debugPrint('Auto refresh skipped: $e');
       }
@@ -231,7 +244,7 @@ class _HomePageState extends State<HomePage>
   }
 
   String _formatSelectedDate() {
-    final date = _selectedDate ?? DateTime.now();
+    final date = _selectedDate ?? CampusTime.wallTime(DateTime.now());
     final weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     final weekday = weekdays[date.weekday - 1];
     return '${date.year}年${date.month}月${date.day}日 $weekday';
@@ -240,7 +253,7 @@ class _HomePageState extends State<HomePage>
   Future<void> _selectDate(BuildContext context, HomePageLogic logic) async {
     final DateTime? picked = await showCampusDatePicker(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now(),
+      initialDate: _selectedDate ?? CampusTime.wallTime(DateTime.now()),
       firstDate: DateTime.now().subtract(const Duration(days: 365)),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
@@ -339,7 +352,7 @@ class _HomePageState extends State<HomePage>
     // 获取选定日期的课程，如果没有选择日期则显示今天的课程
     final selectedDateString = _selectedDate != null
         ? '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}'
-        : DateTime.now().toString().substring(0, 10);
+        : CampusTime.dateKey(CampusTime.wallTime(DateTime.now()));
     final groupedSchedules = logic.getGroupedSchedulesForDate(
       selectedDateString,
     );
@@ -367,7 +380,7 @@ class _HomePageState extends State<HomePage>
                         const SizedBox(height: 4),
                         Text(
                           _selectedDate != null &&
-                                  _selectedDate!.day != DateTime.now().day
+                                  CampusTime.day(_selectedDate!) != CampusTime.day(CampusTime.wallTime(DateTime.now()))
                               ? '选定日期'
                               : '今日课程',
                           style: theme.textTheme.bodySmall,
@@ -385,11 +398,12 @@ class _HomePageState extends State<HomePage>
                     child: Column(
                       children: [
                         Text(
-                          remainingClassesCount.toString(),
+                          remainingClassesCount?.toString() ?? '—',
                           style: theme.textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 4),
-                        Text('本周剩余', style: theme.textTheme.bodySmall),
+                        Text(remainingClassesCount == null ? '本周数据不完整' : '本周剩余',
+                            style: theme.textTheme.bodySmall),
                       ],
                     ),
                   ),

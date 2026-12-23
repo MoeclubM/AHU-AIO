@@ -5,12 +5,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('HomePageLogic 课程状态细分测试', () {
-    final now = DateTime(2026, 12, 18, 12);
+    final now = DateTime.utc(2026, 12, 18, 12);
+    final instant = now.subtract(const Duration(hours: 8));
     const today = '2026-12-18';
     late HomePageLogic logic;
 
     setUp(() {
-      logic = HomePageLogic(now: () => now, autoFetch: false);
+      logic = HomePageLogic(now: () => instant, autoFetch: false);
     });
 
     tearDown(() => logic.dispose());
@@ -91,7 +92,7 @@ void main() {
     test('提前高亮包含整 15 分钟，不包含 15 分钟零 1 秒', () {
       final course = {'startTime': '12:15', 'endTime': '13:00'};
       final earlier = HomePageLogic(
-        now: () => now.subtract(const Duration(seconds: 1)),
+        now: () => instant.subtract(const Duration(seconds: 1)),
         autoFetch: false,
       );
       addTearDown(earlier.dispose);

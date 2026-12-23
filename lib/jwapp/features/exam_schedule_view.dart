@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../design/campus_status_panel.dart';
 import '../../design/campus_scaffold.dart';
 
@@ -11,6 +13,8 @@ import '../../ks_widgets.dart';
 import '../../miuix/adaptive_top_app_bar.dart';
 import '../api/api_manager.dart';
 import '../api/api_models.dart';
+import '../utils/campus_time.dart';
+import 'exam_status.dart';
 
 /// 考试安排页面
 class ExamSchedulePage extends StatefulWidget {
@@ -23,10 +27,10 @@ class ExamSchedulePage extends StatefulWidget {
 class _ExamSchedulePageState extends State<ExamSchedulePage>
     with TickerProviderStateMixin {
   List<ExamInfo> _exams = [];
-  List<ExamInfo> _filteredExams = [];
   bool _isLoading = false;
   String? _error;
   late TabController _tabController;
+  Timer? _statusTimer;
 
   // 筛选参数
   String _selectedStatus = '全部';
@@ -40,10 +44,14 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     _loadExams();
+    _statusTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _statusTimer?.cancel();
     _searchController.dispose();
     _tabController.dispose();
     super.dispose();
@@ -59,13 +67,13 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
       final examsData = await ApiManager.getExamSchedule(globals.idToken ?? '');
       final exams = examsData.map((data) => ExamInfo.fromJson(data)).toList();
 
+      if (!mounted) return;
       setState(() {
         _exams = exams;
-        _filteredExams = exams;
         _isLoading = false;
       });
-      _applyFilters();
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = '获取考试安排失败: $e';
         _isLoading = false;
@@ -73,69 +81,52 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
     }
   }
 
-  void _applyFilters() {
-    setState(() {
-      _filteredExams = _exams.where((exam) {
-        // 状态过滤
-        final now = DateTime.now();
-        final examDate = DateTime.tryParse(exam.examDate) ?? DateTime.now();
-        bool matchesStatus = false;
-
-        switch (_selectedStatus) {
-          case '未开始':
-            matchesStatus = examDate.isAfter(now);
-            break;
-          case '进行中':
-            final startDateTime =
-                DateTime.tryParse('${exam.examDate} ${exam.startTime}') ??
-                DateTime.now();
-            final endDateTime =
-                DateTime.tryParse('${exam.examDate} ${exam.endTime}') ??
-                DateTime.now();
-            matchesStatus =
-                now.isAfter(startDateTime) && now.isBefore(endDateTime);
-            break;
-          case '已结束':
-            matchesStatus = examDate.isBefore(now);
-            break;
-          default:
-            matchesStatus = true;
-        }
-
-        if (!matchesStatus) return false;
-
-        // 搜索查询过滤
-        if (_searchQuery.isNotEmpty) {
-          final query = _searchQuery.toLowerCase();
-          if (!exam.courseName.toLowerCase().contains(query) &&
-              !exam.examType.toLowerCase().contains(query) &&
-              !exam.classroom.toLowerCase().contains(query)) {
-            return false;
-          }
-        }
-
-        // 日期范围过滤
-        if (_startDate != null && examDate.isBefore(_startDate!)) {
+  List<ExamInfo> _filterExams(DateTime now) {
+    final result = _exams.where((exam) {
+      final status = examStatusAt(exam, now);
+      final requested = switch (_selectedStatus) {
+        '未开始' => ExamStatus.upcoming,
+        '进行中' => ExamStatus.inProgress,
+        '已结束' => ExamStatus.ended,
+        '时间待确认' => ExamStatus.unknown,
+        _ => null,
+      };
+      if (requested != null && status != requested) return false;
+      final query = _searchQuery.toLowerCase();
+      if (query.isNotEmpty &&
+          !exam.courseName.toLowerCase().contains(query) &&
+          !exam.examType.toLowerCase().contains(query) &&
+          !exam.classroom.toLowerCase().contains(query)) {
+        return false;
+      }
+      final date = CampusTime.parseDate(exam.examDate);
+      if (date != null) {
+        if (_startDate != null &&
+            date.isBefore(CampusTime.day(_startDate!))) {
           return false;
         }
-        if (_endDate != null && examDate.isAfter(_endDate!)) {
+        if (_endDate != null &&
+            date.isAfter(CampusTime.day(_endDate!))) {
           return false;
         }
-
-        return true;
-      }).toList();
-
-      // 按考试日期排序
-      _filteredExams.sort((a, b) {
-        final dateA = DateTime.tryParse(a.examDate) ?? DateTime.now();
-        final dateB = DateTime.tryParse(b.examDate) ?? DateTime.now();
-        return dateA.compareTo(dateB);
-      });
+      }
+      return true;
+    }).toList();
+    result.sort((a, b) {
+      final dateA = CampusTime.parseDate(a.examDate);
+      final dateB = CampusTime.parseDate(b.examDate);
+      if (dateA == null) return dateB == null ? 0 : 1;
+      if (dateB == null) return -1;
+      return (CampusTime.at(dateA, a.startTime) ?? dateA)
+          .compareTo(CampusTime.at(dateB, b.startTime) ?? dateB);
     });
+    return result;
   }
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final filtered = _filterExams(now);
     return CampusScaffold(
       appBar: AdaptiveTopAppBar(
         title: const Text('考试安排'),
@@ -143,7 +134,7 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
           controller: _tabController,
           tabs: const [
             Tab(text: '全部考试', icon: Icon(Icons.list)),
-            Tab(text: '即将考试', icon: Icon(Icons.upcoming)),
+            Tab(text: '未结束', icon: Icon(Icons.upcoming)),
             Tab(text: '已结束', icon: Icon(Icons.history)),
           ],
         ),
@@ -159,9 +150,11 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
                 : TabBarView(
                     controller: _tabController,
                     children: [
-                      _buildExamList(_filteredExams),
-                      _buildExamList(_getUpcomingExams()),
-                      _buildExamList(_getPastExams()),
+                      _buildExamList(filtered, now),
+                      _buildExamList(filtered.where((exam) =>
+                          examStatusAt(exam, now) != ExamStatus.ended).toList(), now),
+                      _buildExamList(filtered.where((exam) =>
+                          examStatusAt(exam, now) == ExamStatus.ended).toList(), now),
                     ],
                   ),
           ),
@@ -189,7 +182,6 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
               setState(() {
                 _searchQuery = value;
               });
-              _applyFilters();
             },
           ),
 
@@ -209,7 +201,7 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
                       vertical: 8,
                     ),
                   ),
-                  items: ['全部', '未开始', '进行中', '已结束']
+                  items: ['全部', '未开始', '进行中', '已结束', '时间待确认']
                       .map(
                         (status) => AdaptiveDropdownItem<String>(
                           value: status,
@@ -221,7 +213,6 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
                     setState(() {
                       _selectedStatus = value!;
                     });
-                    _applyFilters();
                   },
                 ),
               ),
@@ -267,27 +258,10 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
         _startDate = picked.start;
         _endDate = picked.end;
       });
-      _applyFilters();
     }
   }
 
-  List<ExamInfo> _getUpcomingExams() {
-    final now = DateTime.now();
-    return _filteredExams.where((exam) {
-      final examDate = DateTime.tryParse(exam.examDate) ?? DateTime.now();
-      return examDate.isAfter(now);
-    }).toList();
-  }
-
-  List<ExamInfo> _getPastExams() {
-    final now = DateTime.now();
-    return _filteredExams.where((exam) {
-      final examDate = DateTime.tryParse(exam.examDate) ?? DateTime.now();
-      return examDate.isBefore(now);
-    }).toList();
-  }
-
-  Widget _buildExamList(List<ExamInfo> exams) {
+  Widget _buildExamList(List<ExamInfo> exams, DateTime now) {
     if (exams.isEmpty) {
       return _buildEmptyWidget();
     }
@@ -297,37 +271,20 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
       itemCount: exams.length,
       itemBuilder: (context, index) {
         final exam = exams[index];
-        return _buildExamCard(exam);
+        return _buildExamCard(exam, now);
       },
     );
   }
 
-  Widget _buildExamCard(ExamInfo exam) {
-    final now = DateTime.now();
-    final examDate = DateTime.tryParse(exam.examDate) ?? DateTime.now();
-    final startDateTime =
-        DateTime.tryParse('${exam.examDate} ${exam.startTime}') ??
-        DateTime.now();
-    final endDateTime =
-        DateTime.tryParse('${exam.examDate} ${exam.endTime}') ?? DateTime.now();
-
-    ExamStatus status;
-    Color statusColor;
-    IconData statusIcon;
-
-    if (examDate.isBefore(now)) {
-      status = ExamStatus.ended;
-      statusColor = Colors.grey;
-      statusIcon = Icons.check_circle;
-    } else if (now.isAfter(startDateTime) && now.isBefore(endDateTime)) {
-      status = ExamStatus.inProgress;
-      statusColor = Colors.orange;
-      statusIcon = Icons.play_circle;
-    } else {
-      status = ExamStatus.upcoming;
-      statusColor = Colors.red;
-      statusIcon = Icons.schedule;
-    }
+  Widget _buildExamCard(ExamInfo exam, DateTime now) {
+    final examDate = CampusTime.parseDate(exam.examDate);
+    final status = examStatusAt(exam, now);
+    final (statusColor, statusIcon) = switch (status) {
+      ExamStatus.upcoming => (Colors.red, Icons.schedule),
+      ExamStatus.inProgress => (Colors.orange, Icons.play_circle),
+      ExamStatus.ended => (Colors.grey, Icons.check_circle),
+      ExamStatus.unknown => (Colors.blueGrey, Icons.help_outline),
+    };
 
     return AdaptiveCard(
       margin: const EdgeInsets.only(bottom: 16),
@@ -406,7 +363,9 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
                 Expanded(
                   child: _buildInfoItem(
                     Icons.calendar_today,
-                    DateFormat('yyyy年MM月dd日').format(examDate),
+                    examDate == null
+                        ? (exam.examDate.isEmpty ? '日期待确认' : exam.examDate)
+                        : DateFormat('yyyy年MM月dd日').format(examDate),
                   ),
                 ),
                 Expanded(
@@ -463,6 +422,8 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
         return '考试中';
       case ExamStatus.ended:
         return '已结束';
+      case ExamStatus.unknown:
+        return '时间待确认';
     }
   }
 
@@ -533,4 +494,3 @@ class _ExamSchedulePageState extends State<ExamSchedulePage>
   );
 }
 
-enum ExamStatus { upcoming, inProgress, ended }

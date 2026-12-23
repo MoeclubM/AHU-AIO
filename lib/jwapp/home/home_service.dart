@@ -7,6 +7,7 @@ import '../api/getexams.dart';
 import '../services/data_service.dart';
 import '../models/schedule_model.dart';
 import '../utils/time_utils.dart';
+import '../utils/campus_time.dart';
 import '../../globals.dart' as globals;
 
 class HomePageLogic extends ChangeNotifier {
@@ -21,93 +22,124 @@ class HomePageLogic extends ChangeNotifier {
   String? get currentError => _currentError;
 
   final DateTime Function() _now;
+  final Future<List<ScheduleModel>> Function(String?) _loadSchedules;
+  final Future<List<dynamic>> Function() _loadTests;
+  Set<String> _knownMonths = {};
+  int _request = 0;
 
-  HomePageLogic({DateTime Function()? now, bool autoFetch = true})
-    : _now = now ?? DateTime.now {
+  HomePageLogic({
+    DateTime Function()? now,
+    bool autoFetch = true,
+    Future<List<ScheduleModel>> Function(String?)? loadSchedules,
+    Future<List<dynamic>> Function()? loadTests,
+  }) : _now = now ?? DateTime.now,
+       _loadSchedules = loadSchedules ?? DataService.getSchedules,
+       _loadTests = loadTests ?? (() => ExamApi.getExamList(globals.idToken ?? '')) {
     if (autoFetch) _fetchData();
   }
 
-  /// 获取数据，支持缓存和错误处理
-  ///
-  /// 数据获取策略：
-  /// 1. 优先从网络获取最新数据
-  /// 2. 网络请求失败时自动降级到缓存数据
-  /// 3. 缓存课表和考试数据以提升离线体验
-  ///
-  /// 参数说明：
-  /// - date: 可选日期参数，格式为 YYYY-MM，默认为当前年月
+  /// Load the selected month and every month needed by the current week.
+  /// A cache entry only proves completeness for a successfully loaded month.
   Future<void> _fetchData([String? date]) async {
-    final prefs = await SharedPreferences.getInstance();
+    final request = ++_request;
+    final instant = _now();
+    final selectedMonth = date ?? CampusTime.monthKey(CampusTime.wallTime(instant));
+    final months = {selectedMonth, ...CampusTime.remainingWeekMonths(instant)};
+    final monthData = <String, List<ScheduleModel>>{};
+    final known = <String>{};
+    List<dynamic>? tests;
+    String? selectedError;
+
     try {
-      _currentError = null;
-
-      // 如果没有指定日期，使用当前年月（格式：2024-01）
-      final currentDate = date ?? _getCurrentYearMonth();
-
-      // 并行获取课表和考试数据以提升性能
-      final schedules = await DataService.getSchedules(currentDate);
-      final tests = await ExamApi.getExamList(globals.idToken!);
-
-      _schedules = schedules;
-      _tests = tests;
-
-      // 缓存数据以支持离线访问和快速启动
-      await prefs.setString(
-        'cachedSchedules',
-        jsonEncode(schedules.map((s) => s.toJson()).toList()),
-      );
-      await prefs.setString('cachedTests', jsonEncode(tests));
-    } catch (e) {
-      _currentError = e.toString();
-      debugPrint('数据获取失败: $e');
-
-      // 网络请求失败时，尝试使用本地缓存数据
-      // 这确保了应用在无网络环境下仍能显示历史数据
+      final prefs = await SharedPreferences.getInstance();
       try {
         final cachedSchedules = prefs.getString('cachedSchedules');
-        final cachedTests = prefs.getString('cachedTests');
-
         if (cachedSchedules != null) {
-          final schedulesList = jsonDecode(cachedSchedules) as List;
-          _schedules = schedulesList
-              .map(
-                (item) =>
-                    ScheduleModel.fromJson(item as Map<String, dynamic>, ''),
-              )
-              .where((schedule) => schedule.date.isNotEmpty) // 过滤无效日期数据
-              .toList();
+          for (final raw in jsonDecode(cachedSchedules) as List) {
+            final item = Map<String, dynamic>.from(raw as Map);
+            final day = CampusTime.parseDate(item['date']?.toString() ?? '');
+            if (day == null) continue;
+            final month = CampusTime.monthKey(day);
+            if (!months.contains(month)) continue;
+            monthData.putIfAbsent(month, () => []).add(
+                ScheduleModel.fromJson(item, CampusTime.dateKey(day)));
+          }
+          known.addAll((prefs.getStringList('cachedScheduleMonths') ?? [])
+              .where(months.contains));
         }
+        final cachedTests = prefs.getString('cachedTests');
         if (cachedTests != null) {
-          _tests = List<dynamic>.from(jsonDecode(cachedTests));
+          tests = List<dynamic>.from(jsonDecode(cachedTests));
         }
-      } catch (cacheError) {
-        debugPrint('缓存数据加载失败: $cacheError');
-        // 缓存也失败时，用户将看到错误状态
+      } catch (error) {
+        known.clear();
+        debugPrint('缓存数据加载失败: $error');
+      }
+
+      // Fetch independently: failure of a neighboring month or the exams
+      // endpoint must not discard a successfully loaded selected month.
+      await Future.wait([
+        for (final month in months)
+          () async {
+            try {
+              final rows = await _loadSchedules(month);
+              monthData[month] = rows.where((row) {
+                final day = CampusTime.parseDate(row.date);
+                return day != null && CampusTime.monthKey(day) == month;
+              }).toList();
+              known.add(month);
+            } catch (error) {
+              if (month == selectedMonth && !known.contains(month) &&
+                  !monthData.containsKey(month)) {
+                selectedError = error.toString();
+              }
+              debugPrint('课程数据获取失败: $error');
+            }
+          }(),
+        () async {
+          try {
+            tests = await _loadTests();
+          } catch (error) {
+            debugPrint('考试数据获取失败: $error');
+          }
+        }(),
+      ]);
+      if (request != _request) return;
+
+      _schedules = monthData.values.expand((rows) => rows).toList();
+      _knownMonths = known;
+      _tests = tests;
+      _currentError = selectedError;
+
+      try {
+        await prefs.setString('cachedSchedules',
+            jsonEncode(_schedules!.map((s) => s.toJson()).toList()));
+        await prefs.setStringList('cachedScheduleMonths', known.toList());
+        if (tests != null) {
+          await prefs.setString('cachedTests', jsonEncode(tests));
+        }
+      } catch (error) {
+        debugPrint('缓存保存失败: $error');
+      }
+    } catch (error) {
+      if (request != _request) return;
+      _currentError = error.toString();
+      _knownMonths = {};
+    } finally {
+      if (request == _request) {
+        _isLoading = false;
+        if (hasListeners) notifyListeners();
       }
     }
-
-    if (hasListeners) {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  String _getCurrentYearMonth() {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}';
   }
 
   Future<void> refreshDataForDate(String date) async {
-    _isLoading = true;
-    notifyListeners();
-    // 将完整日期格式（2024-01-15）转换为年月格式（2024-01）
-    final yearMonth = date.substring(0, 7);
-    await _fetchData(yearMonth);
+    await refreshData(date.substring(0, 7));
   }
 
   Future<void> refreshData([String? date]) async {
     _isLoading = true;
-    notifyListeners();
+    if (hasListeners) notifyListeners();
     await _fetchData(date);
   }
 
@@ -121,19 +153,18 @@ class HomePageLogic extends ChangeNotifier {
   /// 获取今日课程数量
   int getTodayClassesCount() {
     if (_schedules == null) return 0;
-
-    final today = DateTime.now();
-    final todayKey =
-        '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
-
-    return DataService.getClassesCountForDate(_schedules!, todayKey);
+    final today = CampusTime.dateKey(CampusTime.wallTime(_now()));
+    return DataService.getClassesCountForDate(_schedules!, today);
   }
 
-  /// 获取本周剩余课程数量
-  int getRemainingClassesCount() {
-    if (_schedules == null) return 0;
-
-    return DataService.getRemainingClassesCount(_schedules!);
+  /// Null means that the data for this week is incomplete (not zero classes).
+  int? getRemainingClassesCount() {
+    final instant = _now();
+    if (_schedules == null ||
+        !CampusTime.remainingWeekMonths(instant).every(_knownMonths.contains)) {
+      return null;
+    }
+    return DataService.getRemainingClassesCount(_schedules!, now: instant);
   }
 
   TextStyle getEventStyle(BuildContext context) {
@@ -175,64 +206,23 @@ class HomePageLogic extends ChangeNotifier {
     return result;
   }
 
-  /// 解析指定日期课程的起止时间点，如果非当天或解析失败返回 null
+  /// 只对校园日期的当天课程显示实时状态。
   ({DateTime start, DateTime end})? _resolveCourseTimeRange(
     Map<String, dynamic> course,
     String targetDate,
-    DateTime now,
+    DateTime civilNow,
   ) {
-    final today =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-
-    // 只检查今天的课程
-    if (targetDate != today) {
-      return null;
-    }
-
-    final startTime = course['startTime']?.toString() ?? '';
-    final endTime = course['endTime']?.toString() ?? '';
-
-    if (startTime.isEmpty || endTime.isEmpty) {
-      return null;
-    }
-
-    try {
-      final startParts = startTime.split(':');
-      final endParts = endTime.split(':');
-
-      if (startParts.length != 2 || endParts.length != 2) {
-        return null;
-      }
-
-      final startHour = int.parse(startParts[0]);
-      final startMinute = int.parse(startParts[1]);
-      final endHour = int.parse(endParts[0]);
-      final endMinute = int.parse(endParts[1]);
-
-      final courseStart = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        startHour,
-        startMinute,
-      );
-      final courseEnd = DateTime(
-        now.year,
-        now.month,
-        now.day,
-        endHour,
-        endMinute,
-      );
-
-      return (start: courseStart, end: courseEnd);
-    } catch (_) {
-      return null;
-    }
+    final date = CampusTime.parseDate(targetDate);
+    if (date == null || date != CampusTime.day(civilNow)) return null;
+    final start = CampusTime.at(date, course['startTime']?.toString() ?? '');
+    final end = CampusTime.at(date, course['endTime']?.toString() ?? '');
+    if (start == null || end == null || !end.isAfter(start)) return null;
+    return (start: start, end: end);
   }
 
   /// 检查课程是否正在进行（当前时间处于开课与结课之间）
   bool isCourseOngoing(Map<String, dynamic> course, String targetDate) {
-    final now = _now();
+    final now = CampusTime.wallTime(_now());
     final range = _resolveCourseTimeRange(course, targetDate, now);
     if (range == null) return false;
     return (now.isAfter(range.start) || now.isAtSameMomentAs(range.start)) &&
@@ -245,7 +235,7 @@ class HomePageLogic extends ChangeNotifier {
     String targetDate, {
     int thresholdMinutes = 15,
   }) {
-    final now = _now();
+    final now = CampusTime.wallTime(_now());
     final range = _resolveCourseTimeRange(course, targetDate, now);
     if (range == null) return false;
     final upcomingThreshold = now.add(Duration(minutes: thresholdMinutes));

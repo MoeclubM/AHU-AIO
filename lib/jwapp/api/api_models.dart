@@ -67,12 +67,12 @@ class ExamInfo {
 
   factory ExamInfo.fromJson(Map<String, dynamic> json) {
     return ExamInfo(
-      examId: json['examId'] ?? json['id'] ?? '',
+      examId: (json['examId'] ?? json['id'])?.toString() ?? '',
       courseName: json['courseName'] ?? json['name'] ?? '',
       examType: json['examType'] ?? '',
-      examDate: json['examDate'] ?? json['date'] ?? '',
-      startTime: json['startTime'] ?? '',
-      endTime: json['endTime'] ?? '',
+      examDate: (json['examDate'] ?? json['date'])?.toString() ?? '',
+      startTime: json['startTime']?.toString() ?? '',
+      endTime: json['endTime']?.toString() ?? '',
       classroom: json['classroom'] ?? json['roomName'] ?? '',
       campus: json['campusName'] ?? json['campus'] ?? '',
       building: json['buildingName'] ?? json['building'] ?? '',

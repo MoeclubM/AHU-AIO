@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/getuserinfo_extended.dart';
 import '../models/schedule_model.dart';
+import '../utils/campus_time.dart';
 import '../../globals.dart' as globals;
 
 /// 数据服务类 - 提供类型安全的数据获取和处理
@@ -37,7 +38,9 @@ class DataService {
           for (var event in events) {
             if (event is Map<String, dynamic>) {
               try {
-                final schedule = ScheduleModel.fromJson(event, dateKey);
+                final date = CampusTime.parseDate(dateKey);
+                if (date == null) continue;
+                final schedule = ScheduleModel.fromJson(event, CampusTime.dateKey(date));
                 // 保留所有非空有效课程，防止因硬编码过滤(如type/确认状态)导致漏课
                 if (schedule.context.isNotEmpty) {
                   schedules.add(schedule);
@@ -57,10 +60,9 @@ class DataService {
         if (event is Map<String, dynamic>) {
           try {
             // 对于列表格式，优先使用事件中的日期，否则使用当前日期
-            final dateKey =
-                event['date']?.toString() ??
-                DateTime.now().toString().substring(0, 10);
-            final schedule = ScheduleModel.fromJson(event, dateKey);
+            final date = CampusTime.parseDate(event['date']?.toString() ?? '');
+            if (date == null) continue;
+            final schedule = ScheduleModel.fromJson(event, CampusTime.dateKey(date));
             if (schedule.context.isNotEmpty) {
               schedules.add(schedule);
             }
@@ -111,7 +113,8 @@ class DataService {
     final Map<String, ScheduleModel> uniqueCourses = {};
 
     for (final schedule in schedules) {
-      if (schedule.date == targetDate) {
+      if (schedule.date == targetDate && schedule.context.isNotEmpty &&
+          schedule.context != '未知课程') {
         final uniqueKey = schedule.uniqueKey;
 
         // 使用uniqueKey去重，避免同一课程重复显示
@@ -171,40 +174,33 @@ class DataService {
     ).values.fold(0, (sum, courses) => sum + courses.length);
   }
 
-  /// 获取本周剩余课程数量
-  static int getRemainingClassesCount(List<ScheduleModel> schedules) {
-    final now = DateTime.now();
-    final currentTime = now.hour * 100 + now.minute;
-    final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
-    final endOfWeek = startOfWeek.add(
-      const Duration(days: 6, hours: 23, minutes: 59, seconds: 59),
-    );
+  /// Count distinct course occurrences that have not finished in the
+  /// current campus week. An active course remains until its end time.
+  static int getRemainingClassesCount(
+    List<ScheduleModel> schedules, {
+    DateTime? now,
+  }) {
+    final civil = CampusTime.wallTime(now ?? DateTime.now());
+    final today = CampusTime.day(civil);
+    final nextMonday = CampusTime.nextWeekStart(civil);
+    final distinct = <(String, String)>{};
 
-    return schedules.where((schedule) {
-      final scheduleDate = DateTime.parse(schedule.date);
-
-      // 只统计从现在到本周末的课程
-      if (scheduleDate.isBefore(startOfWeek) ||
-          scheduleDate.isAfter(endOfWeek)) {
-        return false;
+    for (final schedule in schedules) {
+      if (schedule.context.isEmpty || schedule.context == '未知课程') continue;
+      final date = CampusTime.parseDate(schedule.date);
+      if (date == null || date.isBefore(today) || !date.isBefore(nextMonday)) {
+        continue;
       }
-
-      // 如果是今天的课程，需要检查时间是否还未开始
-      if (scheduleDate.year == now.year &&
-          scheduleDate.month == now.month &&
-          scheduleDate.day == now.day) {
-        // 解析课程开始时间
-        final timeParts = schedule.startTime.split(':');
-        if (timeParts.length == 2) {
-          final courseTime =
-              int.parse(timeParts[0]) * 100 + int.parse(timeParts[1]);
-          return courseTime > currentTime;
+      if (date == today) {
+        final start = CampusTime.at(date, schedule.startTime);
+        final end = CampusTime.at(date, schedule.endTime);
+        if (start != null && end != null && end.isAfter(start) &&
+            !civil.isBefore(end)) {
+          continue;
         }
-        return false;
       }
-
-      // 未来几天的课程都算入
-      return scheduleDate.isAfter(now);
-    }).length;
+      distinct.add((CampusTime.dateKey(date), schedule.uniqueKey));
+    }
+    return distinct.length;
   }
 }
