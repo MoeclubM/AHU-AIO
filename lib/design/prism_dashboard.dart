@@ -125,20 +125,24 @@ class CampusToolGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      const gap = 10.0;
-      final minTileWidth = MediaQuery.textScalerOf(context).scale(16) * 4 + 60;
-      final maxColumns = constraints.maxWidth >= 680 ? 3 : 2;
-      final count = ((constraints.maxWidth + gap) / (minTileWidth + gap))
-          .floor().clamp(1, maxColumns);
-      final width = (constraints.maxWidth - (count - 1) * gap) / count;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final child in children) SizedBox(width: width, child: child),
-        ],
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 10.0;
+        final minTileWidth =
+            MediaQuery.textScalerOf(context).scale(16) * 4 + 60;
+        final maxColumns = constraints.maxWidth >= 680 ? 3 : 2;
+        final count = ((constraints.maxWidth + gap) / (minTileWidth + gap))
+            .floor()
+            .clamp(1, maxColumns);
+        final width = (constraints.maxWidth - (count - 1) * gap) / count;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children) SizedBox(width: width, child: child),
+          ],
+        );
+      },
+    );
   }
 }

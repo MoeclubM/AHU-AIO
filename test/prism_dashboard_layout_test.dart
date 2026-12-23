@@ -344,34 +344,37 @@ void main() {
     expect(find.byType(prism.NavigationDock), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('keyboard inset is consumed exactly once in nested campus pages', (
-    tester,
-  ) async {
-    const bodyKey = Key('actual-nested-body');
-    double? innerInset;
-    await show(
-      tester,
-      const Size(390, 844),
-      CampusNavigation(
-        mode: UiMode.prism,
-        selected: 0,
-        onSelected: (_) {},
-        child: Builder(builder: (context) {
-          innerInset = MediaQuery.viewInsetsOf(context).bottom;
-          return Scaffold(
-            appBar: AppBar(title: const Text('微教务')),
-            body: const CampusScaffold(body: SizedBox.expand(key: bodyKey)),
-          );
-        }),
-      ),
-    );
-    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
-    await tester.pumpAndSettle();
-    expect(innerInset, 0);
-    expect(tester.getRect(find.byKey(bodyKey)).bottom, closeTo(514, 1));
-    expect(find.byType(prism.NavigationDock), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'keyboard inset is consumed exactly once in nested campus pages',
+    (tester) async {
+      const bodyKey = Key('actual-nested-body');
+      double? innerInset;
+      await show(
+        tester,
+        const Size(390, 844),
+        CampusNavigation(
+          mode: UiMode.prism,
+          selected: 0,
+          onSelected: (_) {},
+          child: Builder(
+            builder: (context) {
+              innerInset = MediaQuery.viewInsetsOf(context).bottom;
+              return Scaffold(
+                appBar: AppBar(title: const Text('微教务')),
+                body: const CampusScaffold(body: SizedBox.expand(key: bodyKey)),
+              );
+            },
+          ),
+        ),
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+      await tester.pumpAndSettle();
+      expect(innerInset, 0);
+      expect(tester.getRect(find.byKey(bodyKey)).bottom, closeTo(514, 1));
+      expect(find.byType(prism.NavigationDock), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('actual room query keeps search reachable when keyboard opens', (
     tester,
@@ -438,20 +441,25 @@ void main() {
   testWidgets('four-character educational tools fit compact phone columns', (
     tester,
   ) async {
-    await show(tester, const Size(360, 760), Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: CampusToolGrid(children: [
-          CampusToolTile(title: '成绩查询', icon: Icons.grade, onTap: () {}),
-          CampusToolTile(title: '考试安排', icon: Icons.quiz, onTap: () {}),
-        ]),
+    await show(
+      tester,
+      const Size(360, 760),
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: CampusToolGrid(
+            children: [
+              CampusToolTile(title: '成绩查询', icon: Icons.grade, onTap: () {}),
+              CampusToolTile(title: '考试安排', icon: Icons.quiz, onTap: () {}),
+            ],
+          ),
+        ),
       ),
-    ));
+    );
     final tile = find.byType(CampusToolTile);
     expect(tester.getTopLeft(tile.at(0)).dy, tester.getTopLeft(tile.at(1)).dy);
     expect(tester.getSize(find.text('成绩查询')).height, lessThan(30));
     expect(tester.getSize(find.text('考试安排')).height, lessThan(30));
     expect(tester.takeException(), isNull);
   });
-
 }

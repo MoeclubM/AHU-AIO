@@ -275,12 +275,20 @@ class _JwHomePageState extends State<JwHomePage>
     final semester = week['currentSemester']?.toString() ?? '';
     return AdaptiveCard(
       child: CampusRow(
-        leading: Icon(Icons.calendar_month_outlined, color: theme.colorScheme.primary),
-        title: Text(weekText, style: theme.textTheme.titleMedium?.copyWith(
+        leading: Icon(
+          Icons.calendar_month_outlined,
           color: theme.colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        )),
-        subtitle: Text([if (semester.isNotEmpty) semester, statusText].join(' · ')),
+        ),
+        title: Text(
+          weekText,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          [if (semester.isNotEmpty) semester, statusText].join(' · '),
+        ),
         dense: true,
       ),
     );
@@ -363,7 +371,11 @@ class _JwHomePageState extends State<JwHomePage>
     return CampusToolGrid(
       children: [
         for (final feature in features)
-          CampusToolTile(title: feature.title, icon: feature.icon, onTap: feature.onTap),
+          CampusToolTile(
+            title: feature.title,
+            icon: feature.icon,
+            onTap: feature.onTap,
+          ),
       ],
     );
   }

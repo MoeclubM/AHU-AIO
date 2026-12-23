@@ -14,11 +14,31 @@ void main() {
       RoomModel(id: '5', name: 'A103', buildingId: 'a', enabled: false),
       RoomModel(id: '6', name: 'C301', campusName: '磬苑'),
     ];
-    expect(filterCampusRooms(rooms, campus: campus, buildings: [a,b])
-        .map((r) => r.id), ['1','2','6']);
-    expect(filterCampusRooms(rooms, campus: campus, building: a,
-        buildings: [a,b]).map((r) => r.id), ['1']);
-    expect(filterCampusRooms(rooms, campus: campus, buildings: [a,b],
-        query: 'a101').map((r) => r.id), ['1']);
+    expect(
+      filterCampusRooms(
+        rooms,
+        campus: campus,
+        buildings: [a, b],
+      ).map((r) => r.id),
+      ['1', '2', '6'],
+    );
+    expect(
+      filterCampusRooms(
+        rooms,
+        campus: campus,
+        building: a,
+        buildings: [a, b],
+      ).map((r) => r.id),
+      ['1'],
+    );
+    expect(
+      filterCampusRooms(
+        rooms,
+        campus: campus,
+        buildings: [a, b],
+        query: 'a101',
+      ).map((r) => r.id),
+      ['1'],
+    );
   });
 }

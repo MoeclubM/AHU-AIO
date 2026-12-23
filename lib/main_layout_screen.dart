@@ -497,65 +497,67 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
           _buildPageView(),
           if (MediaQuery.viewInsetsOf(context).bottom == 0)
             Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AnimatedBuilder(
-              animation: Listenable.merge([
-                _pagePercentNotifier,
-                _subTabAnimController,
-              ]),
-              builder: (context, child) {
-                final reduceMotion =
-                    MediaQuery.disableAnimationsOf(context) ||
-                    View.of(context)
-                        .platformDispatcher
-                        .accessibilityFeatures
-                        .reduceMotion;
-                final double currentPage = _pagePercentNotifier.value;
-                final int section = currentPage.round().clamp(0, 3);
-                final double gestureVisibility = reduceMotion
-                    ? (section <= 2 ? 1.0 : 0.0)
-                    : _getSubTabVisibility(currentPage);
-                final double visibility =
-                    _subTabAnimController.value * gestureVisibility;
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: AnimatedBuilder(
+                animation: Listenable.merge([
+                  _pagePercentNotifier,
+                  _subTabAnimController,
+                ]),
+                builder: (context, child) {
+                  final reduceMotion =
+                      MediaQuery.disableAnimationsOf(context) ||
+                      View.of(context)
+                          .platformDispatcher
+                          .accessibilityFeatures
+                          .reduceMotion;
+                  final double currentPage = _pagePercentNotifier.value;
+                  final int section = currentPage.round().clamp(0, 3);
+                  final double gestureVisibility = reduceMotion
+                      ? (section <= 2 ? 1.0 : 0.0)
+                      : _getSubTabVisibility(currentPage);
+                  final double visibility =
+                      _subTabAnimController.value * gestureVisibility;
 
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 子栏槽位负责收起动画的裁剪与玻璃取样空间的留白
-                    // （不留白的话，玻璃的上半边会被裁剪窗口切掉）。
-                    MiuixFloatingSubBarSlot(
-                      visibility: visibility,
-                      child: section <= 2
-                          ? MiuixFloatingTabBar(
-                              key: ValueKey(section),
-                              controller: _subPageControllers[section],
-                              items: _subTabsOf(section),
-                              height: MiuixFloatingBarDefaults.subBarHeight,
-                              horizontalMargin:
-                                  MiuixFloatingBarDefaults.subHorizontalMargin,
-                              iconSize: MiuixFloatingBarDefaults.subIconSize,
-                              fontSize:
-                                  MiuixFloatingBarDefaults.subLabelFontSize,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: MiuixFloatingBarDefaults.bottomPadding(context),
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // 子栏槽位负责收起动画的裁剪与玻璃取样空间的留白
+                      // （不留白的话，玻璃的上半边会被裁剪窗口切掉）。
+                      MiuixFloatingSubBarSlot(
+                        visibility: visibility,
+                        child: section <= 2
+                            ? MiuixFloatingTabBar(
+                                key: ValueKey(section),
+                                controller: _subPageControllers[section],
+                                items: _subTabsOf(section),
+                                height: MiuixFloatingBarDefaults.subBarHeight,
+                                horizontalMargin: MiuixFloatingBarDefaults
+                                    .subHorizontalMargin,
+                                iconSize: MiuixFloatingBarDefaults.subIconSize,
+                                fontSize:
+                                    MiuixFloatingBarDefaults.subLabelFontSize,
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                      // 官方液态玻璃底栏常显图标 + 文字（图标 22dp、标签 11sp）。
-                      child: MiuixFloatingTabBar(
-                        controller: _pageController,
-                        items: _mainTabs,
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: MiuixFloatingBarDefaults.bottomPadding(
+                            context,
+                          ),
+                        ),
+                        // 官方液态玻璃底栏常显图标 + 文字（图标 22dp、标签 11sp）。
+                        child: MiuixFloatingTabBar(
+                          controller: _pageController,
+                          items: _mainTabs,
+                        ),
                       ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -591,32 +593,34 @@ class _MainLayoutScreenState extends State<MainLayoutScreen>
       bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
           ? null
           : Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showSubTabs)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: MiuixTabRow(
-                tabs: [for (final tab in subTabs) tab.label],
-                selectedTabIndex: _subIndex(section),
-                onTabSelected: (index) => _selectSubTab(section, index),
-              ),
-            ),
-          MiuixNavigationBar(
-            children: [
-              for (int i = 0; i < _mainTabs.length; i++)
-                MiuixNavigationBarItem(
-                  selected: section == i,
-                  onPressed: () => _handleTabSwitch(i),
-                  icon: Icon(
-                    section == i ? _mainTabs[i].activeIcon : _mainTabs[i].icon,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showSubTabs)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                    child: MiuixTabRow(
+                      tabs: [for (final tab in subTabs) tab.label],
+                      selectedTabIndex: _subIndex(section),
+                      onTabSelected: (index) => _selectSubTab(section, index),
+                    ),
                   ),
-                  label: _mainTabs[i].label,
+                MiuixNavigationBar(
+                  children: [
+                    for (int i = 0; i < _mainTabs.length; i++)
+                      MiuixNavigationBarItem(
+                        selected: section == i,
+                        onPressed: () => _handleTabSwitch(i),
+                        icon: Icon(
+                          section == i
+                              ? _mainTabs[i].activeIcon
+                              : _mainTabs[i].icon,
+                        ),
+                        label: _mainTabs[i].label,
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ],
-      ),
+              ],
+            ),
     );
   }
 

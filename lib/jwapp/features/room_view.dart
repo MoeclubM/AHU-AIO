@@ -75,7 +75,9 @@ class _RoomPageState extends State<RoomPage>
 
   void _revealSearchField() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_searchFocused || View.of(context).viewInsets.bottom == 0) {
+      if (!mounted ||
+          !_searchFocused ||
+          View.of(context).viewInsets.bottom == 0) {
         return;
       }
       final fieldContext = _searchFieldKey.currentContext;
@@ -141,10 +143,12 @@ class _RoomPageState extends State<RoomPage>
       _units = units;
       final now = DateTime.now();
       final clock = now.hour * 100 + now.minute;
-      _focusUnit = units.isEmpty ? null : units.firstWhere(
-        (unit) => unit.endTime > clock,
-        orElse: () => units.last,
-      );
+      _focusUnit = units.isEmpty
+          ? null
+          : units.firstWhere(
+              (unit) => unit.endTime > clock,
+              orElse: () => units.last,
+            );
     });
   }
 
@@ -349,9 +353,11 @@ class _RoomPageState extends State<RoomPage>
                         ),
                       )
                       .toList(),
-                  onChanged: _isLoading || _isLoadingMeta ? null : (campus) {
-                    if (campus != null) _selectCampus(campus);
-                  },
+                  onChanged: _isLoading || _isLoadingMeta
+                      ? null
+                      : (campus) {
+                          if (campus != null) _selectCampus(campus);
+                        },
                 ),
               ),
             ],
@@ -369,16 +375,24 @@ class _RoomPageState extends State<RoomPage>
                   hint: '全部建筑',
                   isExpanded: true,
                   items: [
-                    const AdaptiveDropdownItem<BuildingModel>(value: null, label: '全部建筑'),
+                    const AdaptiveDropdownItem<BuildingModel>(
+                      value: null,
+                      label: '全部建筑',
+                    ),
                     for (final b in _buildings)
-                      AdaptiveDropdownItem<BuildingModel>(value: b, label: b.name),
+                      AdaptiveDropdownItem<BuildingModel>(
+                        value: b,
+                        label: b.name,
+                      ),
                   ],
-                  onChanged: _isLoading || _isLoadingMeta ? null : (building) {
-                    setState(() {
-                      _selectedBuilding = building;
-                      _rooms = _applyFilters(_allRooms);
-                    });
-                  },
+                  onChanged: _isLoading || _isLoadingMeta
+                      ? null
+                      : (building) {
+                          setState(() {
+                            _selectedBuilding = building;
+                            _rooms = _applyFilters(_allRooms);
+                          });
+                        },
                 ),
               ),
             ],
@@ -539,26 +553,26 @@ class _RoomPageState extends State<RoomPage>
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
           child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.meeting_room_outlined,
-              size: 64,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              !_hasQueried ? '选择筛选条件后查询' : '没有匹配的教室',
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '日期：$_dateKey',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-            ),
-          ],
-        ),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.meeting_room_outlined,
+                size: 64,
+                color: Colors.grey.shade400,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                !_hasQueried ? '选择筛选条件后查询' : '没有匹配的教室',
+                style: const TextStyle(fontSize: 16, color: Colors.grey),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '日期：$_dateKey',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+              ),
+            ],
+          ),
         ),
       );
     }

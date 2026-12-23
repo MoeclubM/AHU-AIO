@@ -124,7 +124,10 @@ class _MainPageState extends State<MainPage>
                 children: [
                   ExcludeFocus(
                     excluding: !widget.isActive || _currentPage != 0,
-                    child: HomePage(isVisible: widget.isActive && _currentPage == 0, embed: true),
+                    child: HomePage(
+                      isVisible: widget.isActive && _currentPage == 0,
+                      embed: true,
+                    ),
                   ),
                   ExcludeFocus(
                     excluding: !widget.isActive || _currentPage != 1,

@@ -234,12 +234,14 @@ List<RoomModel> filterCampusRooms(
   return source.where((room) {
     if (room.virtualRoom || !room.enabled) return false;
     if (building != null && room.buildingId != building.id) return false;
-    if (building == null && campus != null &&
+    if (building == null &&
+        campus != null &&
         !buildingIds.contains(room.buildingId) &&
         room.campusName != campus.name) {
       return false;
     }
-    return q.isEmpty || room.name.toLowerCase().contains(q) ||
+    return q.isEmpty ||
+        room.name.toLowerCase().contains(q) ||
         room.code.toLowerCase().contains(q) ||
         room.campusName.toLowerCase().contains(q);
   }).toList();

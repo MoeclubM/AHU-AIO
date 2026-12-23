@@ -206,28 +206,35 @@ class _FinanceRechargePageState extends State<FinanceRechargePage>
                           itemBuilder: (_, index) =>
                               _buildListEntry(_entries[index]),
                         )
-                      : LayoutBuilder(builder: (context, constraints) {
-                        final scale = MediaQuery.textScalerOf(context).scale(14);
-                        final columns = constraints.maxWidth >= 680 ? 3 : (constraints.maxWidth >= 320 && scale <= 21 ? 2 : 1);
-                        return GridView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: adaptivePagePadding(
-                            context,
-                            horizontal: 16,
-                            top: 16,
-                          ),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                crossAxisSpacing: 10,
-                                mainAxisSpacing: 10,
-                                mainAxisExtent: 90 + scale * 2.8,
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            final scale = MediaQuery.textScalerOf(context)
+                                .scale(14);
+                            final columns = constraints.maxWidth >= 680
+                                ? 3
+                                : (constraints.maxWidth >= 320 && scale <= 21
+                                      ? 2
+                                      : 1);
+                            return GridView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: adaptivePagePadding(
+                                context,
+                                horizontal: 16,
+                                top: 16,
                               ),
-                          itemBuilder: (_, index) =>
-                              _buildEntry(_entries[index]),
-                          itemCount: _entries.length,
-                        );
-                      }),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    crossAxisSpacing: 10,
+                                    mainAxisSpacing: 10,
+                                    mainAxisExtent: 90 + scale * 2.8,
+                                  ),
+                              itemBuilder: (_, index) =>
+                                  _buildEntry(_entries[index]),
+                              itemCount: _entries.length,
+                            );
+                          },
+                        ),
                 );
               },
             ),
